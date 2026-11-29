@@ -78,6 +78,8 @@ async function authorizeTransition(req, res, next) {
 
 // Passengers never choose their identity or price.
 const routing = require("../geo/routing");
+const nego = require("../pricing/negotiation");
+const push = require("../services/push_service");
 const okPoint = p => p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) && Math.abs(Number(p.lat)) <= 90 && Math.abs(Number(p.lng)) <= 180;
 async function bindPassengerAndFare(req, res, next) {
     try {
@@ -99,7 +101,14 @@ async function bindPassengerAndFare(req, res, next) {
             } else if (!(Number(km) >= d)) km = d;
         }
         const f = calcFare({ vehicle: b.vehicle, distanceKm: km, stops, taskType: b.taskType });
-        req.body = Object.assign({}, b, { passenger: req.account.id, fare: f.total, distanceKm: f.distanceKm, stops });
+        let agreed = f.total;
+        if (b.offer !== undefined && b.offer !== null && b.taskType !== "delivery") {
+            const o = nego.price(b.offer), bd = nego.band(f.total);
+            if (!nego.inBand(f.total, o)) return res.status(400).json({ success: false, error: "Your offer must be between P" + bd.min + " and P" + bd.max + " for this trip", band: bd, fairFare: f.total });
+            agreed = o;
+        }
+        req.body = Object.assign({}, b, { passenger: req.account.id, fare: agreed, fairFare: f.total, distanceKm: f.distanceKm, stops });
+        delete req.body.offer;
         delete req.body.pickupPoint; delete req.body.dropoffPoint;
         next();
     } catch (e) { next(e); }
@@ -112,7 +121,8 @@ function publicRide(r) {
         distanceKm: r.distanceKm, vehicle: r.vehicle, notes: r.notes,
         paymentMethod: r.paymentMethod, stops: r.stops || [],
         taskType: r.taskType || null, source: r.source || "app", status: r.status, createdAt: r.createdAt,
-        driverEarns: splitFare(r.fare, r.taskType).driverEarns
+        driverEarns: splitFare(r.fare, r.taskType).driverEarns,
+        fairFare: r.fairFare || r.fare, band: r.taskType === "delivery" ? null : nego.band(r.fairFare || r.fare)
     };
 }
 
@@ -145,7 +155,8 @@ router.post("/", sec.requireAuth, sec.limit("ride-create", 6, 10 * 60 * 1000), o
             passenger,
             paymentMethod,
             stops,
-            taskType
+            taskType,
+            fairFare
         } = req.body || {};
 
         if (typeof pickup !== "string" || !pickup.trim()) {
@@ -243,6 +254,7 @@ router.post("/", sec.requireAuth, sec.limit("ride-create", 6, 10 * 60 * 1000), o
                     taskType === "delivery" ? "delivery" : undefined
             });
 
+        if (fairFare) await rideEngine.updateRide(ride.id, { fairFare: Number(fairFare) }).catch(() => {});
         // Move ride into matching state.
         const matching =
             await rideEngine.transition(
@@ -418,6 +430,84 @@ router.patch("/:id/accept", sec.requireRole("APPROVED_DRIVER"), oneJobAtATime, (
 
 
 // ============================================================
+// Negotiation. Prices only move inside the fair band (see pricing/negotiation.js).
+//   POST  /:id/counter                  driver proposes a price
+//   PATCH /:id/offer                    rider changes their own offer
+//   POST  /:id/counter/:driverId/accept rider takes a driver's counter-offer
+//   POST  /:id/counter/:driverId/decline rider turns it down
+// ============================================================
+const negotiable = r => r && r.status === "MATCHING" && r.taskType !== "delivery" && !rules.isStale(r);
+
+router.post("/:id/counter", sec.requireRole("APPROVED_DRIVER"), sec.limit("ride-counter", 20, 10 * 60 * 1000), oneJobAtATime, async (req, res) => {
+    try {
+        const r = await rideEngine.getRide(req.params.id);
+        if (!negotiable(r)) return res.status(409).json({ success: false, error: "This request can no longer be negotiated" });
+        if ((r.declinedBy || []).includes(req.account.id) || (r.counterRefused || []).includes(req.account.id)) return res.status(409).json({ success: false, error: "You cannot counter this request" });
+        const blk = new Set([...(req.account.blocked || []), ...(req.account.blockedBy || [])]);
+        if (blk.has(r.passengerAccountId)) return res.status(403).json({ success: false, error: "This request is not available" });
+        const fair = r.fairFare || r.fare, p = nego.price(req.body && req.body.price), bd = nego.band(fair);
+        if (!nego.inBand(fair, p)) return res.status(400).json({ success: false, error: "Your price must be between P" + bd.min + " and P" + bd.max, band: bd });
+        if (p === r.fare) return res.status(400).json({ success: false, error: "That is the price already offered. Accept it instead." });
+        let vehicle = null;
+        try { vehicle = vehicleService.toRideSnapshot(await vehicleService.getVehicleByAccountId(req.account.id)); } catch (e) { /* optional */ }
+        const mine = { driverId: req.account.id, driverName: req.account.name, price: p, vehicle: vehicle ? { makeModel: vehicle.makeModel, plate: vehicle.plate } : null, at: new Date().toISOString() };
+        const counters = [...(r.counters || []).filter(c => c.driverId !== req.account.id), mine].slice(-10);
+        await rideEngine.updateRide(r.id, { counters });
+        if (r.passenger) push.sendToAccount(r.passenger, { title: "Counter-offer: P" + p, body: (req.account.name || "A driver") + " proposes P" + p + " for your trip", tag: "cablink-ride-" + r.id, data: { rideId: r.id, type: "COUNTER_OFFER" } }).catch(() => {});
+        res.json({ success: true, counter: mine });
+    } catch (e) { res.status(500).json({ success: false, error: "Failed to send counter-offer" }); }
+});
+
+async function ownRide(req, res) {
+    const r = await rideEngine.getRide(req.params.id);
+    if (!r || r.passengerAccountId !== req.account.id) { res.status(404).json({ success: false, error: "Ride not found" }); return null; }
+    if (!negotiable(r)) { res.status(409).json({ success: false, error: "This request can no longer be changed" }); return null; }
+    return r;
+}
+
+router.patch("/:id/offer", sec.requireAuth, sec.limit("ride-offer", 20, 10 * 60 * 1000), async (req, res) => {
+    try {
+        const r = await ownRide(req, res); if (!r) return;
+        const fair = r.fairFare || r.fare, p = nego.price(req.body && req.body.price), bd = nego.band(fair);
+        if (!nego.inBand(fair, p)) return res.status(400).json({ success: false, error: "Your offer must be between P" + bd.min + " and P" + bd.max, band: bd });
+        const updated = await rideEngine.updateRide(r.id, { fare: p });
+        res.json({ success: true, ride: updated });
+    } catch (e) { res.status(500).json({ success: false, error: "Failed to change your offer" }); }
+});
+
+router.post("/:id/counter/:driverId/decline", sec.requireAuth, async (req, res) => {
+    try {
+        const r = await ownRide(req, res); if (!r) return;
+        const counters = (r.counters || []).filter(c => c.driverId !== req.params.driverId);
+        const refused = [...new Set([...(r.counterRefused || []), req.params.driverId])];
+        const updated = await rideEngine.updateRide(r.id, { counters, counterRefused: refused });
+        res.json({ success: true, ride: updated });
+    } catch (e) { res.status(500).json({ success: false, error: "Failed to decline" }); }
+});
+
+router.post("/:id/counter/:driverId/accept", sec.requireAuth, sec.limit("ride-counter-accept", 10, 10 * 60 * 1000), async (req, res) => {
+    try {
+        const r = await ownRide(req, res); if (!r) return;
+        const c = (r.counters || []).find(x => x.driverId === req.params.driverId);
+        if (!c) return res.status(404).json({ success: false, error: "That counter-offer is no longer available" });
+        const driver = await auth.getAccountById(c.driverId);
+        if (!driver || driver.role !== "APPROVED_DRIVER") return res.status(409).json({ success: false, error: "That driver is not available" });
+        const busy = (await rideEngine.getAllRides()).find(x => (x.driverId === driver.id || x.driverAccountId === driver.id) && rules.isActiveForDriver(x));
+        if (busy) { await rideEngine.updateRide(r.id, { counters: (r.counters || []).filter(x => x.driverId !== c.driverId) }); return res.status(409).json({ success: false, error: "That driver just took another trip" }); }
+        await rideEngine.updateRide(r.id, { fare: c.price, agreedFare: c.price, counters: [] });
+        const result = await rideEngine.acceptRide(r.id, driver.id, driver.name);
+        if (!result.success) {
+            await rideEngine.updateRide(r.id, { fare: r.fare, counters: r.counters });
+            return res.status(result.code === "ALREADY_ACCEPTED" ? 409 : 400).json(result);
+        }
+        rideEngine.attachDriverAccount(r.id, driver.id).catch(() => {});
+        vehicleService.getVehicleByAccountId(driver.id).then(v => { const snap = vehicleService.toRideSnapshot(v); if (snap) return rideEngine.attachDriverVehicle(r.id, snap); }).catch(() => {});
+        events.recordEvent("DRIVER_ASSIGNED", { rideId: r.id, driverId: driver.id, agreedFare: c.price });
+        res.json(result);
+    } catch (e) { res.status(500).json({ success: false, error: "Failed to accept the counter-offer" }); }
+});
+
+// ============================================================
 // GET /api/rides/mine
 // Real ride history for the logged-in account — as passenger
 // or as driver. Requires a valid session token.
@@ -442,7 +532,7 @@ router.get("/open", sec.requireRole("APPROVED_DRIVER", "ADMIN"), async (req, res
         open = open.map(r => {
             const p = geo.coordsFromLabel(r.pickup);
             const km = here && p ? Math.round(geo.haversineKm(here, p) * 10) / 10 : null;
-            return Object.assign(publicRide(r), { pickupKm: km });
+            return Object.assign(publicRide(r), { pickupKm: km, myCounter: (r.counters || []).find(c => c.driverId === req.account.id) || null });
         }).sort((a, b) => (a.pickupKm ?? 1e9) - (b.pickupKm ?? 1e9));
         res.json({ success: true, count: open.length, rides: open });
     } catch (e) {

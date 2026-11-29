@@ -27,6 +27,20 @@ export function routeBlock(from, to, onFrom, onTo, stops) {
 
 // Labels carry "(lat,lng)" so drivers and maps can place them; people never need to see it.
 export const clean = v => String(v == null ? "" : v).replace(/\s*\(-?\d+\.\d+,\s*-?\d+\.\d+\)/, "");
+// Negotiation band, same rule as the server (the server always has the final say).
+export const bandOf = (fair, b = {}) => { const min = Math.max(b.minAbs || 10, Math.ceil(fair * (b.floor || 0.85))); return { min, max: Math.max(min, Math.floor(fair * (b.ceil || 1.3))) }; };
+export const stepFor = max => (max >= 150 ? 5 : 2);
+// A price control: big minus and plus buttons that stay inside [min, max].
+export function priceStepper({ value, min, max, onChange }) {
+    let v = Math.min(max, Math.max(min, Math.round(value)));
+    const step = stepFor(max);
+    const out = h("b", { class: "stepval", "aria-live": "polite" }, money(v));
+    const mk = (label, aria, d) => { const b = h("button", { class: "stepbtn", type: "button", "aria-label": aria }, label); b.onclick = () => { const nv = Math.min(max, Math.max(min, v + d * step)); if (nv !== v) { v = nv; out.textContent = money(v); onChange(v); } paint(); }; return b; };
+    const minus = mk("−", t("lowerPrice"), -1), plus = mk("+", t("raisePrice"), 1);
+    const paint = () => { minus.disabled = v <= min; plus.disabled = v >= max; };
+    paint();
+    return h("div", { class: "stepper" }, minus, out, plus);
+}
 export const statusLabel = s => t("status_" + s);
 export const isActive = s => ["REQUESTED", "MATCHING", "DRIVER_ASSIGNED", "DRIVER_ARRIVED", "PICKED_UP", "STARTED"].includes(s);
 

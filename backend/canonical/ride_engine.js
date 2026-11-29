@@ -531,7 +531,12 @@ function persistenceStatus() {
 
 }
 
+async function updateRide(id, changes) {
+    return repository.update(id, changes);
+}
+
 module.exports = {
+    updateRide,
     attachDriverAccount,
     attachDriverVehicle,
 

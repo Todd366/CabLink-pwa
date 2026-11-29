@@ -9,11 +9,11 @@ import { routeMap, pinPicker, liveMap } from "../map.js";
 import { estimateFare } from "../fare.js";
 import { enablePush } from "../push.js";
 import { etaMinutes } from "../eta.js";
-import { shareTrip, announcements, put, ticket, routeBlock, statusLabel, isActive, sosSheet, stars, openSheet, clean } from "./common.js";
+import { shareTrip, announcements, put, ticket, routeBlock, statusLabel, isActive, sosSheet, stars, openSheet, clean, bandOf, priceStepper } from "./common.js";
 
 // The trip being built. Lives in memory so each screen only asks one thing.
-export const draft = { task: "ride", dest: null, pickup: null, km: null, vehicle: "standard", pay: "cash", notes: "", stops: [] };
-const resetDraft = () => Object.assign(draft, { task: "ride", dest: null, pickup: null, km: null, vehicle: "standard", pay: "cash", notes: "", stops: [] });
+export const draft = { task: "ride", dest: null, pickup: null, km: null, vehicle: "standard", pay: "cash", notes: "", stops: [], offer: null };
+const resetDraft = () => Object.assign(draft, { task: "ride", dest: null, pickup: null, km: null, vehicle: "standard", pay: "cash", notes: "", stops: [], offer: null });
 const placeLabel = p => p ? (p.region ? p.name + ", " + p.region : p.name) : "";
 const KM_CHOICES = [2, 5, 10, 20, 40, 80];
 
@@ -237,16 +237,24 @@ export function trip() {
         if (draft.task === "ride") {
             const rows = draft.stops.map((st, i) => h("div", { style: "display:flex;gap:8px;margin-top:8px" },
                 h("input", { value: st, maxlength: "60", placeholder: "Stop " + (i + 1) + " (place or landmark)", "aria-label": "Stop " + (i + 1), style: "flex:1;min-height:50px;border-radius:14px;border:2px solid var(--line);padding:0 14px;background:var(--surface)", onInput: e => { draft.stops[i] = e.target.value; } }),
-                h("button", { class: "icon-btn", "aria-label": "Remove stop", onClick: () => { draft.stops.splice(i, 1); paint(); } }, icon("x", 18))));
-            put(sheet, h("div", { style: "margin-top:6px" }, rows, draft.stops.length < 2 ? h("button", { class: "link", onClick: () => { draft.stops.push(""); paint(); } }, "+ Add a stop (P5 each)") : null));
+                h("button", { class: "icon-btn", "aria-label": "Remove stop", onClick: () => { draft.stops.splice(i, 1); draft.offer = null; paint(); } }, icon("x", 18))));
+            put(sheet, h("div", { style: "margin-top:6px" }, rows, draft.stops.length < 2 ? h("button", { class: "link", onClick: () => { draft.stops.push(""); draft.offer = null; paint(); } }, "+ Add a stop (P5 each)") : null));
         }
         const fare = fareFor(draft.task === "delivery" ? "delivery" : draft.vehicle);
         if (draft.task === "ride") {
             put(sheet, h("h3", null, t("rideType")), h("div", { class: "opts" },
                 [["standard", "standardSub"], ["premium", "premiumSub"], ["xl", "xlSub"]].map(([v, sub]) =>
-                    h("button", { class: "opt", "aria-pressed": draft.vehicle === v ? "true" : "false", onClick: () => { draft.vehicle = v; paint(); } },
+                    h("button", { class: "opt", "aria-pressed": draft.vehicle === v ? "true" : "false", onClick: () => { draft.vehicle = v; draft.offer = null; paint(); } },
                         icon("car"), h("span", { class: "grow" }, h("b", null, t(v)), h("small", null, t(sub))), h("b", null, money(fareFor(v)))))));
         } else put(sheet, h("div", { style: "margin:14px 0" }, ticket(fare, [h("b", null, t("estimate")), "≈ " + km + " " + t("km")])));
+        // Negotiation: the rider names a price inside the fair band; drivers accept or counter.
+        const canOffer = draft.task === "ride" && route && route.offerBand;
+        const bd = canOffer ? bandOf(fare, route.offerBand) : null;
+        const offer = canOffer ? Math.min(bd.max, Math.max(bd.min, draft.offer == null ? fare : draft.offer)) : fare;
+        if (canOffer) {
+            const hint = h("p", { class: "muted small", style: "margin:8px 2px 0" }, t("fairPrice") + " " + money(fare) + " · " + t("offerRange", { min: money(bd.min), max: money(bd.max) }));
+            put(sheet, h("h3", null, t("yourOffer")), priceStepper({ value: offer, min: bd.min, max: bd.max, onChange: v => { draft.offer = v; const b = el.querySelector("#reqbtn"); if (b) b.textContent = t("requestRide") + " · " + money(v); } }), hint);
+        }
         put(sheet, h("div", { class: "chips", style: "margin-top:12px" }, [["home", "home"], ["work", "work"]].map(([k, l]) => {
             const b = h("button", { class: "chip", style: "min-height:40px;font-size:14px" }, t("saveAs", { label: t(l) }));
             b.onclick = () => { store.setSaved(k, draft.dest); b.textContent = "✓ " + t("savedAs", { label: t(l) }); b.disabled = true; };
@@ -260,17 +268,18 @@ export function trip() {
         notes.addEventListener("input", () => { draft.notes = notes.value; });
         put(sheet, h("h3", null, t("notes")), notes, h("p", { class: "muted small", style: "margin:10px 2px 0" }, t("fareFinal")));
 
-        const go2 = h("button", { class: "btn go" }, (draft.task === "delivery" ? t("requestParcel") : t("requestRide")) + " · " + money(fare));
+        const go2 = h("button", { class: "btn go", id: "reqbtn" }, (draft.task === "delivery" ? t("requestParcel") : t("requestRide")) + " · " + money(offer));
         go2.onclick = () => busy(go2, async () => {
             if (!draft.pickup) return go("/rider/where/pickup");
             try {
                 const { ride } = await api("/rides", { method: "POST", body: {
                     pickup: tag(draft.pickup), dropoff: tag(draft.dest), pickupPoint: A(), dropoffPoint: B(), vehicle: draft.vehicle, distanceKm: km, stops: draft.stops.filter(x => x && x.trim()),
-                    notes: draft.notes, paymentMethod: draft.pay, taskType: draft.task === "delivery" ? "delivery" : undefined } });
+                    notes: draft.notes, paymentMethod: draft.pay, offer: canOffer ? (draft.offer == null ? offer : draft.offer) : undefined, taskType: draft.task === "delivery" ? "delivery" : undefined } });
                 store.setActiveRide(ride.id); resetDraft(); enablePush(); go("/rider/ride/" + ride.id, true);
             } catch (e) {
                 if (e.status === 409 && e.data && e.data.rideId) { store.setActiveRide(e.data.rideId); toast(e.message, "info"); return go("/rider/ride/" + e.data.rideId, true); }
-                toast(e.message, "error");
+                if (e.status === 400 && e.data && e.data.band) draft.offer = null;
+                toast(e.message, "error"); paint();
             }
         });
         actions.replaceChildren(go2);
@@ -327,7 +336,24 @@ export function ride({ id }) {
         const route = routeBlock(r.pickup, r.dropoff, null, null, r.stops);
         if (r.status === "MATCHING" || r.status === "REQUESTED") {
             put(holder, h("div", { class: "status", style: "margin-bottom:16px" }, h("span", { class: "pulse" }), t("finding")),
-                h("p", { class: "muted", id: "wait" }, t("findingSub")), route, h("div", { style: "margin-top:18px" }, ticket(r.fare, [h("b", null, money(r.fare)), r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")])));
+                h("p", { class: "muted", id: "wait" }, t("findingSub")), route);
+            const fair = r.fairFare || r.fare;
+            if (r.taskType !== "delivery" && fair) {
+                const bd = bandOf(fair);
+                let tm = null;
+                put(holder, h("h3", null, t("yourOffer")), priceStepper({ value: r.fare, min: bd.min, max: bd.max, onChange: v => {
+                    clearTimeout(tm);
+                    tm = setTimeout(async () => { try { await api("/rides/" + encodeURIComponent(id) + "/offer", { method: "PATCH", body: { price: v } }); toast(t("offerUpdated"), "ok"); } catch (e) { toast(e.message, "error"); } }, 700);
+                } }), h("p", { class: "muted small", style: "margin:8px 2px 0" }, t("fairPrice") + " " + money(fair) + " · " + (r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")) + ". " + t("waitingCounters")));
+                const cs = r.counters || [];
+                if (cs.length) put(holder, h("h3", null, t("counterOffers")), cs.map(c => {
+                    const yes = h("button", { class: "btn go" }, t("acceptPrice") + " · " + money(c.price));
+                    yes.onclick = () => busy(yes, async () => { try { await api("/rides/" + encodeURIComponent(id) + "/counter/" + encodeURIComponent(c.driverId) + "/accept", { method: "POST", body: {} }); refresh(); } catch (e) { toast(e.message, "error"); refresh().catch(() => {}); } });
+                    const no = h("button", { class: "link", style: "padding:6px" }, t("declinePrice"));
+                    no.onclick = () => busy(no, async () => { try { await api("/rides/" + encodeURIComponent(id) + "/counter/" + encodeURIComponent(c.driverId) + "/decline", { method: "POST", body: {} }); refresh(); } catch (e) { toast(e.message, "error"); } });
+                    return h("div", { class: "counter" }, avatar(c.driverName), h("span", { class: "grow" }, h("b", null, c.driverName || t("driver")), h("small", null, c.vehicle ? [c.vehicle.makeModel, c.vehicle.plate].filter(Boolean).join(" · ") : "")), h("div", { style: "display:grid;gap:2px;justify-items:end" }, yes, no));
+                }));
+            } else put(holder, h("div", { style: "margin-top:18px" }, ticket(r.fare, [h("b", null, money(r.fare)), r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")])));
             put(actions, h("button", { class: "btn danger", onClick: cancel }, t("cancelRide")));
         } else if (["DRIVER_ASSIGNED", "DRIVER_ARRIVED", "PICKED_UP", "STARTED"].includes(r.status)) {
             const head = r.status === "DRIVER_ASSIGNED" ? t("driverComing") : r.status === "DRIVER_ARRIVED" ? t("driverArrived") : t("onTrip");
@@ -406,7 +432,7 @@ export function ride({ id }) {
 
     const refresh = async () => {
         const { ride: r } = await api("/rides/" + encodeURIComponent(id));
-        const key = r.status + "|" + (r.driverId || "") + "|" + (r.rating || "");
+        const key = r.status + "|" + (r.driverId || "") + "|" + (r.rating || "") + "|" + (r.counters || []).map(c => c.driverId + c.price).join(",");
         if (key !== lastKey) { lastKey = key; draw(r); }
         const w = el.querySelector("#wait");
         if (w && Date.now() - startedAt > 180000) w.textContent = t("stillLooking");

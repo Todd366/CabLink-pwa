@@ -7,6 +7,7 @@ const geo = require("../geo/geo");
 const routing = require("../geo/routing");
 const PLACES = require("../geo/places.json");
 const { calcFare } = require("../pricing/fare");
+const nego = require("../pricing/negotiation");
 
 const PHOTON = process.env.PHOTON_URL || "https://photon.komoot.io/api/";
 const BBOX = [19.9, -26.95, 29.4, -17.78];   // Botswana: minLng, minLat, maxLng, maxLat
@@ -79,7 +80,7 @@ router.get("/geo/route", sec.requireAuth, async (req, res) => {
     for (const v of task === "delivery" ? ["delivery"] : ["standard", "premium", "xl"]) {
         fares[v] = calcFare({ vehicle: v, distanceKm: r.distanceKm, stops: Array.from({ length: stops }, () => "x"), taskType: task === "delivery" ? "delivery" : undefined }).total;
     }
-    res.json({ success: true, ...r, fares });
+    res.json({ success: true, ...r, fares, offerBand: task === "ride" ? { floor: nego.FLOOR, ceil: nego.CEIL, minAbs: nego.MIN_ABS } : null });
 });
 
 // Name for a spot on the map (pin picker): the map service first, our own nearest place if it is down.

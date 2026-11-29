@@ -8,7 +8,7 @@ import { enablePush } from "../push.js";
 import { routeMap } from "../map.js";
 import { prime, ping, keepAwake, release } from "../alerts.js";
 import { coordsFromLabel } from "../places.js";
-import { announcements, put, ticket, routeBlock, isActive, sosSheet, openSheet, clean } from "./common.js";
+import { announcements, put, ticket, routeBlock, isActive, sosSheet, openSheet, clean, priceStepper } from "./common.js";
 
 const coordsIn = text => { const m = /\((-?\d+\.\d+),(-?\d+\.\d+)\)/.exec(text || ""); return m ? m[1] + "," + m[2] : null; };
 const navUrl = place => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(coordsIn(place) || place + ", Botswana");
@@ -87,7 +87,26 @@ export async function home() {
                 try { await api("/rides/" + encodeURIComponent(r.id) + "/accept", { method: "PATCH", body: {} }); go("/driver/job/" + r.id); }
                 catch (e) { toast(e.status === 409 ? "Another driver took this ride" : e.message, "error"); loadRequests().catch(() => {}); }
             });
-            return h("div", { style: "margin-bottom:18px" }, routeBlock(r.pickup, r.dropoff, null, null, r.stops), h("div", { style: "margin:10px 0", class: "small muted" }, meta), b);
+            const fair = r.fairFare || r.fare;
+            const pct = fair ? Math.round(Math.abs(r.fare - fair) / fair * 100) : 0;
+            const tagline = !r.band ? null : r.fare === fair || pct === 0 ? t("fairLabel") + " " + money(fair) : (r.fare > fair ? t("aboveFair", { n: pct }) : t("belowFair", { n: pct })) + " · " + t("fairLabel") + " " + money(fair);
+            let counterBtn = null;
+            if (r.band) {
+                counterBtn = h("button", { class: "btn quiet" }, r.myCounter ? t("yourCounter") + " · " + money(r.myCounter.price) : t("counter"));
+                counterBtn.onclick = () => {
+                    let price = r.myCounter ? r.myCounter.price : Math.min(r.band.max, Math.max(r.band.min, r.fare === fair ? r.fare + 5 : fair));
+                    if (price === r.fare) price = Math.min(r.band.max, r.fare + 2);
+                    const send = h("button", { class: "btn go" }, t("sendCounter"));
+                    const close = openSheet(h("h2", null, t("counterPrompt")), h("p", { class: "muted small" }, t("fairLabel") + " " + money(fair) + " · " + money(r.band.min) + " – " + money(r.band.max)),
+                        priceStepper({ value: price, min: r.band.min, max: r.band.max, onChange: v => { price = v; } }), send);
+                    send.onclick = () => busy(send, async () => {
+                        if (price === r.fare) return toast(t("counterSame"), "error");
+                        try { await api("/rides/" + encodeURIComponent(r.id) + "/counter", { method: "POST", body: { price } }); toast(t("counterSent"), "ok"); close(); loadRequests().catch(() => {}); }
+                        catch (e) { toast(e.message, "error"); }
+                    });
+                };
+            }
+            return h("div", { style: "margin-bottom:18px" }, routeBlock(r.pickup, r.dropoff, null, null, r.stops), h("div", { style: "margin:10px 0", class: "small muted" }, meta), tagline ? h("p", { class: "small", style: "margin:0 0 10px;font-weight:700" }, tagline) : null, h("div", { style: "display:grid;gap:8px" }, b, counterBtn));
         })) : h("div", { class: "empty" }, h("b", null, t("noRequests")), t("waitingRequests")));
     };
     const setOnline = async on => {
