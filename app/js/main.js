@@ -12,6 +12,7 @@ import { account } from "./screens/account.js";
 import { admin } from "./screens/admin.js";
 import { ecosystem } from "./screens/ecosystem.js";
 import { rewards } from "./screens/rewards.js";
+import { help } from "./screens/help.js";
 import { enablePush } from "./push.js";
 
 // Every protected screen declares who may see it. A driver account
@@ -52,6 +53,7 @@ route("/admin", guard(["ADMIN"], admin));
 route("/account", guard(null, account));
 route("/ecosystem", guard(null, ecosystem));
 route("/rewards", guard(["PASSENGER", "APPROVED_DRIVER"], rewards));
+route("/help", guard(null, help));
 
 // Connection awareness: say so plainly when the phone drops offline.
 window.addEventListener("offline", () => toast(t("offline"), "error"));

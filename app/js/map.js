@@ -22,11 +22,11 @@ export function loadLeaflet() {
 const dot = (L, cls, label) => L.divIcon({ className: "mk " + cls, html: "<span>" + (label || "") + "</span>", iconSize: [28, 28], iconAnchor: [14, 14] });
 const GABORONE = [-24.6541, 25.9086];
 
-async function base(container, { center = GABORONE, zoom = 12 } = {}) {
+async function base(container, { center = GABORONE, zoom = 12, zoomControl = true } = {}) {
     try {
         const L = await loadLeaflet();
         container.replaceChildren();
-        const map = L.map(container, { zoomControl: true, attributionControl: true }).setView(center, zoom);
+        const map = L.map(container, { zoomControl, attributionControl: true }).setView(center, zoom);
         L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(map);
         setTimeout(() => map.invalidateSize(), 50);
         return { L, map };
@@ -38,37 +38,71 @@ async function base(container, { center = GABORONE, zoom = 12 } = {}) {
 }
 
 // Route preview / live tracking. update() can be called repeatedly.
-export async function routeMap(container, { from, to } = {}) {
-    const m = await base(container);
+// `route` is a list of [lat, lng] points drawn as the road line.
+export async function routeMap(container, { from, to, route } = {}) {
+    const m = await base(container, { zoomControl: false });
     if (!m) return { update() {}, destroy() {} };
     const { L, map } = m;
     const marks = {};
+    let line = null, lineKey = "";
     const place = (key, pt, icon) => {
         if (!pt) { if (marks[key]) { marks[key].remove(); delete marks[key]; } return; }
         if (marks[key]) marks[key].setLatLng([pt.lat, pt.lng]); else marks[key] = L.marker([pt.lat, pt.lng], { icon, interactive: false }).addTo(map);
     };
     const fit = () => {
         const pts = Object.values(marks).map(x => x.getLatLng());
-        if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 15 });
+        if (line) line.getLatLngs().forEach(p => pts.push(p));
+        if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [48, 48], maxZoom: 16 });
         else if (pts.length === 1) map.setView(pts[0], 14);
     };
-    const update = ({ from, to, driver } = {}) => {
+    const update = ({ from, to, driver, route } = {}) => {
         place("from", from, dot(L, "mk-a", "A")); place("to", to, dot(L, "mk-b", "B")); place("car", driver, dot(L, "mk-car", "●"));
+        const k = route && route.length ? route.length + ":" + route[0] + ":" + route[route.length - 1] : "";
+        if (k !== lineKey) {
+            lineKey = k;
+            if (line) { line.remove(); line = null; }
+            if (k) line = L.polyline(route, { color: "#05667f", weight: 5, opacity: .9 }).addTo(map);
+            update.fitted = false;
+        }
         if (!update.fitted) { fit(); update.fitted = Object.keys(marks).length > 1; }
     };
-    update({ from, to });
+    update({ from, to, route });
     return { update, destroy: () => map.remove() };
 }
 
-// Drop-a-pin picker for places with no address. Returns {get(), destroy()}.
+// Pin picker, Uber style: the pin stays in the middle and you move the map under it.
+// onMove({lat,lng}) fires when the map settles. Returns {get(), locate(lat,lng), destroy()}.
 export async function pinPicker(container, start, onMove) {
-    const m = await base(container, { center: start ? [start.lat, start.lng] : GABORONE, zoom: start ? 14 : 11 });
+    const m = await base(container, { center: start ? [start.lat, start.lng] : GABORONE, zoom: start ? 16 : 13, zoomControl: false });
     if (!m) return null;
+    const { map } = m;
+    const pin = document.createElement("div");
+    pin.className = "centerpin"; pin.innerHTML = "<i></i><b></b>";
+    container.append(pin);
+    const read = () => { const c = map.getCenter(); return { lat: c.lat, lng: c.lng }; };
+    map.on("movestart", () => pin.classList.add("lift"));
+    map.on("moveend", () => { pin.classList.remove("lift"); onMove(read()); });
+    onMove(read());
+    return { get: read, locate: (lat, lng) => map.setView([lat, lng], 17), destroy: () => map.remove() };
+}
+
+// Full-screen background map for the passenger home: your position plus nearby drivers.
+export async function liveMap(container) {
+    const m = await base(container, { center: GABORONE, zoom: 13, zoomControl: false });
+    if (!m) return { setUser() {}, setDrivers() {}, destroy() {} };
     const { L, map } = m;
-    const marker = L.marker(map.getCenter(), { draggable: true, icon: dot(L, "mk-b", "●") }).addTo(map);
-    const moved = () => { const p = marker.getLatLng(); onMove({ lat: p.lat, lng: p.lng }); };
-    marker.on("dragend", moved);
-    map.on("click", e => { marker.setLatLng(e.latlng); moved(); });
-    moved();
-    return { get: () => { const p = marker.getLatLng(); return { lat: p.lat, lng: p.lng }; }, destroy: () => map.remove() };
+    let me = null;
+    const cars = [];
+    const you = L.divIcon({ className: "mk mk-me", html: "<span></span>", iconSize: [22, 22], iconAnchor: [11, 11] });
+    return {
+        setUser(lat, lng) {
+            if (me) me.setLatLng([lat, lng]); else me = L.marker([lat, lng], { icon: you, interactive: false }).addTo(map);
+            map.setView([lat, lng], 15);
+        },
+        setDrivers(list) {
+            cars.splice(0).forEach(c => c.remove());
+            list.forEach(d => cars.push(L.marker([d.lat, d.lng], { icon: dot(L, "mk-car", "●"), interactive: false }).addTo(map)));
+        },
+        destroy: () => map.remove()
+    };
 }

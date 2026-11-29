@@ -35,6 +35,9 @@ const completionRoutes =
 const driverOnlineRoutes =
     require("../routes/driver_online_api");
 
+const geoRoutes =
+    require("../routes/geo_api");
+
 const driverWalletRoutes =
     require("../routes/driver_wallet_api");
 
@@ -181,6 +184,11 @@ app.use(
 app.use(
     "/api",
     driverOnlineRoutes
+);
+
+app.use(
+    "/api",
+    geoRoutes
 );
 
 

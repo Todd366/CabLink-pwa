@@ -39,7 +39,8 @@ const ICONS = {
     star: "M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.3l1.1-6.2L3 9.7l6.2-.9L12 3z",
     power: "M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0",
     gauge: "M4 18a8 8 0 1 1 16 0M12 18l4-6",
-    list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"
+    list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
+    help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.4a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1.9-1.1 1.7M12 17h.01"
 };
 export function icon(name, size = 22) {
     const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");

@@ -5,7 +5,7 @@ import { go, current } from "./router.js";
 // Builds one screen: top bar, scrolling page, pinned actions,
 // optional bottom tabs. Every screen in the app goes through here
 // so spacing, focus and safe areas stay identical.
-export function screen({ title, back, body, actions, tabs, right }) {
+export function screen({ title, back, body, actions, tabs, right, cls }) {
     const top = (title || back || right) && h("div", { class: "top" },
         back ? h("button", { class: "icon-btn", "aria-label": t("back"), onClick: () => (typeof back === "function" ? back() : history.length > 1 ? history.back() : go("/")) }, icon("back")) : null,
         title ? h("h2", null, title) : h("span", { style: "flex:1" }),
@@ -13,7 +13,7 @@ export function screen({ title, back, body, actions, tabs, right }) {
     const el = h("div", { class: "screen" },
         top || null,
         h("div", { id: "net" }),
-        h("main", { class: "page" }, body),
+        h("main", { class: "page" + (cls ? " " + cls : "") }, body),
         actions ? h("div", { class: "actions" }, actions) : null,
         tabs ? tabBar(tabs) : null);
     return el;

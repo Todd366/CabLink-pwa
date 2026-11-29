@@ -25,6 +25,8 @@ export function routeBlock(from, to, onFrom, onTo, stops) {
     return h("div", { class: "route" }, row("dot", t("pickup"), from, onFrom), ...mid, row("sq", t("dropoff"), to, onTo));
 }
 
+// Labels carry "(lat,lng)" so drivers and maps can place them; people never need to see it.
+export const clean = v => String(v == null ? "" : v).replace(/\s*\(-?\d+\.\d+,\s*-?\d+\.\d+\)/, "");
 export const statusLabel = s => t("status_" + s);
 export const isActive = s => ["REQUESTED", "MATCHING", "DRIVER_ASSIGNED", "DRIVER_ARRIVED", "PICKED_UP", "STARTED"].includes(s);
 
@@ -34,7 +36,7 @@ export async function shareTrip(ride) {
     const contact = store.contact;
     let link = "";
     try { const r = await api("/rides/" + encodeURIComponent(ride.id) + "/share", { method: "POST" }); link = location.origin + r.path; } catch (e) { /* fall back to text only */ }
-    const text = "I'm on a CabLink trip from " + String(ride.pickup).replace(/\s*\(-?\d+\.\d+,-?\d+\.\d+\)/, "") + " to " + ride.dropoff +
+    const text = "I'm on a CabLink trip from " + clean(ride.pickup) + " to " + clean(ride.dropoff) +
         (ride.driverName ? ". Driver: " + ride.driverName : "") + (ride.assignedVehicle ? " (" + ride.assignedVehicle.makeModel + (ride.assignedVehicle.plate ? ", " + ride.assignedVehicle.plate : "") + ")" : "") +
         (link ? "\nFollow my trip live: " + link : "\nTrip ID: " + ride.id);
     window.open("https://wa.me/" + (contact && contact.phone ? "267" + contact.phone : "") + "?text=" + encodeURIComponent(text), "_blank", "noopener");

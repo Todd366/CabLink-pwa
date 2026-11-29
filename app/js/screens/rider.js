@@ -5,11 +5,11 @@ import { api, poll } from "../api.js";
 import { go } from "../router.js";
 import { screen, riderTabs } from "../shell.js";
 import { search, roadKm, describeGps, describePin, coordsFromLabel } from "../places.js";
-import { routeMap, pinPicker } from "../map.js";
+import { routeMap, pinPicker, liveMap } from "../map.js";
 import { estimateFare } from "../fare.js";
 import { enablePush } from "../push.js";
 import { etaMinutes } from "../eta.js";
-import { shareTrip, announcements, put, ticket, routeBlock, statusLabel, isActive, sosSheet, stars, openSheet } from "./common.js";
+import { shareTrip, announcements, put, ticket, routeBlock, statusLabel, isActive, sosSheet, stars, openSheet, clean } from "./common.js";
 
 // The trip being built. Lives in memory so each screen only asks one thing.
 export const draft = { task: "ride", dest: null, pickup: null, km: null, vehicle: "standard", pay: "cash", notes: "", stops: [] };
@@ -18,32 +18,48 @@ const placeLabel = p => p ? (p.region ? p.name + ", " + p.region : p.name) : "";
 const KM_CHOICES = [2, 5, 10, 20, 40, 80];
 
 // ---------------------------------------------------------------- home
+// Map first, like every ride-hailing app people already know: the map fills the screen,
+// a bottom sheet holds "Where to?", saved places and recent trips.
 export async function home() {
     const me = store.account;
-    const body = h("div", null);
-    const el = screen({ body, tabs: riderTabs() });
-    put(body, 
-        h("div", { class: "brandbar", style: "padding:0 0 10px" }, logo(32)),
-        h("h1", { style: "margin-top:6px" }, t("hello", { name: (me.name || "").split(" ")[0] })),
-        h("button", { class: "item", style: "background:var(--surface);border:2px solid var(--line);border-radius:18px;min-height:68px;font-size:20px;font-weight:700", onClick: () => { draft.task = "ride"; go("/rider/where/dest"); } },
-            icon("search", 26), h("span", { class: "grow" }, t("whereTo"))),
-        h("div", { id: "active" }), h("p", { class: "muted small", id: "online", style: "margin:10px 4px 0" }));
-    const list = h("div", { class: "list", style: "margin-top:16px" },
-        h("button", { class: "item", onClick: () => { draft.task = "delivery"; go("/rider/where/dest"); } },
-            h("span", { class: "lead" }, icon("box")), h("span", { class: "grow" }, h("b", null, t("sendParcel")), h("small", null, t("parcelSub")))));
-    put(body, list);
-    const saved = store.saved;
-    if (saved.home || saved.work) {
-        put(body, h("div", { class: "chips", style: "margin-top:16px" }, [["home", "home"], ["work", "work"]].filter(([k]) => saved[k]).map(([k, l]) =>
-            h("button", { class: "chip", onClick: () => { draft.task = "ride"; draft.dest = saved[k]; draft.km = saved[k].km || null; go("/rider/trip"); } }, t(l) + " · " + saved[k].name))));
-    }
-    const recents = store.recents;
-    if (recents.length) {
-        put(body, h("h3", null, t("recent")), h("div", { class: "list" }, recents.map(r =>
-            h("button", { class: "item", onClick: () => { draft.task = "ride"; draft.dest = r; draft.km = r.km || null; go("/rider/trip"); } },
-                h("span", { class: "lead" }, icon("pin")), h("span", { class: "grow" }, h("b", null, r.name), h("small", null, r.region))))));
-    }
-    announcements().then(box => body.prepend(box));
+    const mapBox = h("div", { class: "stagemap" });
+    const startTask = task => { draft.task = task; go("/rider/where/dest"); };
+    const pick = place => { draft.task = "ride"; draft.dest = place; draft.km = place.km || null; go("/rider/trip"); };
+    const saved = store.saved, recents = store.recents.slice(0, 3);
+    const sheet = h("div", { class: "stagesheet" },
+        h("div", { class: "grab" }),
+        h("div", { id: "active" }),
+        h("button", { class: "whereto", onClick: () => startTask("ride") }, icon("search", 24), h("span", { class: "grow" }, t("whereTo"))),
+        h("div", { class: "chips", style: "margin-top:12px" },
+            [["home", "home"], ["work", "work"]].map(([k, l]) => saved[k]
+                ? h("button", { class: "chip", onClick: () => pick(saved[k]) }, icon(k === "home" ? "pin" : "box", 16), t(l) + " · " + saved[k].name)
+                : null),
+            h("button", { class: "chip", onClick: () => startTask("delivery") }, icon("box", 16), t("sendParcel"))),
+        recents.length ? h("div", { class: "list", style: "margin-top:10px" }, recents.map(r =>
+            h("button", { class: "item", onClick: () => pick(r) },
+                h("span", { class: "lead" }, icon("clock")), h("span", { class: "grow" }, h("b", null, r.name), h("small", null, r.region))))) : null,
+        h("p", { class: "muted small", id: "online", style: "margin:10px 4px 0" }));
+    const body = h("div", { class: "stage" },
+        mapBox,
+        h("div", { class: "stagetop" },
+            h("a", { class: "round", href: "#/account", "aria-label": t("account") }, avatar(me.name || "?")),
+            h("span", { class: "greetpill" }, t("hello", { name: (me.name || "").split(" ")[0] })),
+            h("a", { class: "round", href: "#/help", "aria-label": t("help") }, icon("help"))),
+        sheet);
+    const el = screen({ body, tabs: riderTabs(), cls: "stagepage" });
+
+    // The map, your position and the drivers around you.
+    if (store.maps) {
+        liveMap(mapBox).then(ctl => {
+            const here = (lat, lng) => {
+                ctl.setUser(lat, lng);
+                api("/drivers/nearby?lat=" + lat + "&lng=" + lng).then(({ drivers }) => ctl.setDrivers(drivers || [])).catch(() => {});
+            };
+            if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => here(p.coords.latitude, p.coords.longitude), () => {}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 120000 });
+        });
+    } else mapBox.classList.add("stagemap-off");
+
+    announcements().then(box => sheet.querySelector("#active").before(box));
     api("/drivers/nearby-count").then(({ total }) => { el.querySelector("#online").textContent = total === 0 ? t("noDriversOnline") : total === 1 ? t("oneDriverOnline") : t("driversOnline", { n: total }); }).catch(() => {});
     // Resume an unfinished ride.
     const rid = store.activeRide;
@@ -51,7 +67,7 @@ export async function home() {
         try {
             const { ride } = await api("/rides/" + encodeURIComponent(rid));
             if (isActive(ride.status)) {
-                el.querySelector("#active").append(h("button", { class: "status", style: "margin-top:14px;width:100%;border:0;cursor:pointer", onClick: () => go("/rider/ride/" + rid) },
+                el.querySelector("#active").append(h("button", { class: "status", style: "margin-bottom:12px;width:100%;border:0;cursor:pointer", onClick: () => go("/rider/ride/" + rid) },
                     h("span", { class: "pulse" }), statusLabel(ride.status)));
             } else store.setActiveRide(null);
         } catch (e) { if (e.status === 404 || e.status === 403) store.setActiveRide(null); }
@@ -84,104 +100,172 @@ export function where({ kind }) {
             pos => { const { latitude: lat, longitude: lng } = pos.coords; choose({ name: describeGps(lat, lng), lat, lng }); },
             () => { toast(t("locationDenied"), "error"); draw(); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
     };
+    const near = () => { const p = draft.pickup && draft.pickup.lat != null ? draft.pickup : null; return p ? "&lat=" + p.lat + "&lng=" + p.lng : ""; };
+    let remote = [], remoteFor = "", seq = 0, timer = null;
+    const row = (p, ic) => h("button", { class: "item", onClick: () => choose(p) },
+        h("span", { class: "lead" }, icon(ic || "pin")), h("span", { class: "grow" }, h("b", null, p.name), h("small", null, p.region)));
     const draw = () => {
         const q = input.value.trim();
         results.replaceChildren();
         if (!q) results.append(h("button", { class: "item", onClick: () => go("/rider/pin/" + kind) }, h("span", { class: "lead" }, icon("pin")), h("span", { class: "grow" }, h("b", null, t("dropPin")), h("small", null, t("dropPinSub")))));
         if (!isDest && !q) results.append(h("button", { class: "item", onClick: useGps }, h("span", { class: "lead" }, icon("nav")), h("span", { class: "grow" }, h("b", null, t("useMyLocation")))));
-        search(q).forEach(p => results.append(h("button", { class: "item", onClick: () => choose(p) },
-            h("span", { class: "lead" }, icon("pin")), h("span", { class: "grow" }, h("b", null, p.name), h("small", null, p.region)))));
+        const shown = new Set();
+        const add = p => { const k = p.name.toLowerCase(); if (shown.has(k)) return; shown.add(k); results.append(row(p)); };
+        search(q).forEach(add);
+        if (remoteFor === q) remote.forEach(add);
+        if (q.length >= 2 && remoteFor !== q) results.append(h("p", { class: "muted small", style: "margin:10px 4px" }, t("searching")));
         if (q.length >= 2) results.append(h("button", { class: "item", onClick: () => askDistance(q) },
             h("span", { class: "lead" }, icon("pin")), h("span", { class: "grow" }, h("b", null, t("cantFind")), h("small", null, q))));
     };
-    input.addEventListener("input", draw);
+    // Live address search on the server (shops, streets, landmarks); our own list answers instantly meanwhile.
+    const lookup = () => {
+        const q = input.value.trim();
+        clearTimeout(timer);
+        if (q.length < 2) { remote = []; remoteFor = ""; return; }
+        const mine = ++seq;
+        timer = setTimeout(async () => {
+            try { const r = await api("/geo/search?q=" + encodeURIComponent(q) + near()); if (mine === seq) { remote = r.results || []; remoteFor = q; draw(); } }
+            catch (e) { if (mine === seq) { remote = []; remoteFor = q; draw(); } }
+        }, 280);
+    };
+    input.addEventListener("input", () => { draw(); lookup(); });
     draw();
     const el = screen({ title: isDest ? t("dropoff") : t("setPickup"), back: () => (isDest ? go("/rider/home") : go("/rider/trip")), body });
     return { el };
 }
 
 // ----------------------------------------------------------------- pin
+// Uber-style: the pin stays in the middle, you move the map under it. The name under the pin comes from the server.
 export function pin({ kind }) {
     const isDest = kind === "dest";
-    const box = h("div", { class: "map" }, spinner());
-    let ctl = null, spot = null;
-    const use = h("button", { class: "btn go" }, t("useSpot"));
+    const mapBox = h("div", { class: "stagemap" }, spinner());
+    const name = h("b", null, t("locating")), region = h("small", null, "");
+    const use = h("button", { class: "btn go", disabled: true }, t("useSpot"));
+    const locate = h("button", { class: "round locate", "aria-label": t("useMyLocation") }, icon("nav", 22));
+    let ctl = null, spot = null, found = null, seq = 0, timer = null;
+    const moved = p => {
+        spot = p; found = null; use.disabled = true; name.textContent = t("locating"); region.textContent = "";
+        clearTimeout(timer);
+        const mine = ++seq;
+        timer = setTimeout(async () => {
+            let r = null;
+            try { r = await api("/geo/reverse?lat=" + p.lat + "&lng=" + p.lng); } catch (e) { r = null; }
+            if (mine !== seq) return;
+            found = r && r.name ? { name: r.name, region: r.region || "" } : { name: describePin(p.lat, p.lng).replace(/\s*\(.*\)$/, ""), region: "" };
+            name.textContent = found.name; region.textContent = found.region; use.disabled = false;
+        }, 350);
+    };
     use.onclick = () => {
-        if (!spot) return;
-        const place = { name: describePin(spot.lat, spot.lng), lat: spot.lat, lng: spot.lng };
+        if (!spot || !found) return;
+        const place = { name: found.name, region: found.region, lat: spot.lat, lng: spot.lng };
         draft.km = null;
         if (isDest) { draft.dest = place; store.addRecent(place); } else draft.pickup = place;
         go("/rider/trip", true);
     };
-    const el = screen({ title: isDest ? t("dropoff") : t("pickup"), back: () => go("/rider/where/" + kind), body: [h("p", { class: "muted" }, t("pinHint")), box], actions: use });
+    locate.onclick = () => {
+        if (!navigator.geolocation) return toast(t("locationDenied"), "error");
+        navigator.geolocation.getCurrentPosition(pos => ctl && ctl.locate(pos.coords.latitude, pos.coords.longitude), () => toast(t("locationDenied"), "error"), { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+    };
+    const body = h("div", { class: "stage" }, mapBox,
+        h("div", { class: "stagetop" }, h("button", { class: "round", "aria-label": t("back"), onClick: () => go("/rider/where/" + kind) }, icon("back")), h("span", { class: "greetpill" }, isDest ? t("dropoff") : t("pickup")), locate),
+        h("div", { class: "stagesheet" }, h("div", { class: "grab" }), h("p", { class: "muted small", style: "margin:0 0 8px" }, t("pinHint")),
+            h("div", { class: "item", style: "cursor:default;margin-bottom:12px" }, h("span", { class: "lead" }, icon("pin")), h("span", { class: "grow" }, name, region)), use));
+    const el = screen({ body, cls: "stagepage" });
     const start = (isDest ? draft.dest : draft.pickup);
-    pinPicker(box, start && start.lat != null ? start : null, p => { spot = p; }).then(c => { ctl = c; if (!c) use.disabled = true; });
-    return { el, dispose: () => ctl && ctl.destroy() };
+    const open = start && start.lat != null ? start : null;
+    pinPicker(mapBox, open, moved).then(c => {
+        ctl = c;
+        if (!c) { mapBox.classList.add("stagemap-off"); name.textContent = t("mapOff"); return; }
+        if (!open && navigator.geolocation) navigator.geolocation.getCurrentPosition(pos => c.locate(pos.coords.latitude, pos.coords.longitude), () => {}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 120000 });
+    });
+    return { el, dispose: () => { clearTimeout(timer); ctl && ctl.destroy(); } };
 }
 
 // ---------------------------------------------------------------- trip
+// The label sent to the server carries "(lat,lng)" so drivers' maps and ETAs can place it.
+const tag = p => p.lat != null ? clean(placeLabel(p)) + " (" + Number(p.lat).toFixed(5) + "," + Number(p.lng).toFixed(5) + ")" : placeLabel(p);
+const pt = p => p && p.lat != null && p.lng != null ? { lat: Number(p.lat), lng: Number(p.lng) } : null;
+const STOP_FEE = 5;
+
 export function trip() {
     if (!draft.dest) { go("/rider/home", true); return null; }
-    const body = h("div", null);
+    const mapBox = h("div", { class: "tripmap" });
+    const sheet = h("div", { class: "tripsheet" });
+    const body = h("div", { class: "tripwrap" }, mapBox, sheet);
     const actions = h("div", { style: "display:grid;gap:10px" });
-    const el = screen({ title: draft.task === "delivery" ? t("sendParcel") : t("requestRide"), back: () => go("/rider/home"), body, actions });
+    const el = screen({ title: draft.task === "delivery" ? t("sendParcel") : t("requestRide"), back: () => go("/rider/home"), body, actions, cls: "tripage" });
 
-    const kmNow = () => draft.km ?? (draft.pickup && draft.pickup.lat != null && draft.dest.lat != null ? roadKm(draft.pickup, draft.dest) : null);
+    let route = null, routing = false, routeFailed = false, mapCtl = null, mapStarted = false, gone = false;
+    const A = () => pt(draft.pickup), B = () => pt(draft.dest);
+    const kmNow = () => draft.km ?? (route ? route.distanceKm : (A() && B() ? roadKm(A(), B()) : null));
+    const fareFor = v => {
+        const km = kmNow();
+        if (route && route.fares && route.fares[v] != null) return route.fares[v] + (draft.task === "ride" ? Math.min(draft.stops.length, 3) * STOP_FEE : 0);
+        return estimateFare({ vehicle: v, km, task: draft.task, stops: draft.stops.length });
+    };
+
+    const showMap = () => {
+        if (!store.maps || !A() || !B()) { mapBox.hidden = true; return; }
+        mapBox.hidden = false;
+        if (mapStarted) { if (mapCtl) mapCtl.update({ from: A(), to: B(), route: route && route.geometry }); return; }
+        mapStarted = true;
+        routeMap(mapBox, { from: A(), to: B(), route: route && route.geometry }).then(c => { if (gone) { c.destroy(); return; } mapCtl = c; });
+    };
+    const loadRoute = async () => {
+        if (route || routing || draft.km != null || !A() || !B()) return;
+        routing = true;
+        try {
+            const q = "fromLat=" + A().lat + "&fromLng=" + A().lng + "&toLat=" + B().lat + "&toLng=" + B().lng + "&task=" + (draft.task === "delivery" ? "delivery" : "ride");
+            route = await api("/geo/route?" + q);
+        } catch (e) { routeFailed = true; }
+        routing = false;
+        if (!gone) { showMap(); paint(); }
+    };
 
     const paint = () => {
         const km = kmNow();
-        body.replaceChildren();
-        put(body, routeBlock(draft.pickup ? draft.pickup.name : t("setPickup"), placeLabel(draft.dest), () => go("/rider/where/pickup"), () => go("/rider/where/dest")),
-            km != null ? h("div", { class: "rline", style: "margin-top:12px" }, h("span", { class: "a" }), h("i"), km + " " + t("km"), h("i"), h("span", { class: "b" })) : null);
+        sheet.replaceChildren();
+        put(sheet, h("div", { class: "grab" }), routeBlock(draft.pickup ? clean(draft.pickup.name) : t("setPickup"), placeLabel(draft.dest), () => go("/rider/where/pickup"), () => go("/rider/where/dest")));
         if (km == null) {
-            put(body, h("h3", null, t("howFar")), h("div", { class: "chips" }, KM_CHOICES.map(k => h("button", { class: "chip", onClick: () => { draft.km = k; paint(); } }, k + " " + t("km")))));
+            if (routing) put(sheet, spinner(t("findingRoute")));
+            else put(sheet, h("h3", null, t("howFar")), h("div", { class: "chips" }, KM_CHOICES.map(k => h("button", { class: "chip", onClick: () => { draft.km = k; paint(); } }, k + " " + t("km")))));
             actions.replaceChildren();
             return;
         }
+        put(sheet, h("p", { class: "muted small", style: "margin:10px 2px 0" },
+            km + " " + t("km") + (route && route.durationMin ? " · " + route.durationMin + " " + t("minutes") : "") + " · " + (route && route.source === "osrm" ? t("roadDistance") : t("approxDistance"))));
         if (draft.task === "ride") {
             const rows = draft.stops.map((st, i) => h("div", { style: "display:flex;gap:8px;margin-top:8px" },
-                h("input", { value: st, maxlength: "60", placeholder: "Stop " + (i + 1) + " (place or landmark)", "aria-label": "Stop " + (i + 1), style: "flex:1;min-height:50px;border-radius:14px;border:2px solid var(--line);padding:0 14px;background:var(--surface)", onChange: e => { draft.stops[i] = e.target.value.trim(); } }),
+                h("input", { value: st, maxlength: "60", placeholder: "Stop " + (i + 1) + " (place or landmark)", "aria-label": "Stop " + (i + 1), style: "flex:1;min-height:50px;border-radius:14px;border:2px solid var(--line);padding:0 14px;background:var(--surface)", onInput: e => { draft.stops[i] = e.target.value; } }),
                 h("button", { class: "icon-btn", "aria-label": "Remove stop", onClick: () => { draft.stops.splice(i, 1); paint(); } }, icon("x", 18))));
-            put(body, h("div", { style: "margin-top:10px" }, rows, draft.stops.length < 2 ? h("button", { class: "link", onClick: () => { draft.stops.push(""); paint(); } }, "+ Add a stop (P5 each)") : null));
+            put(sheet, h("div", { style: "margin-top:6px" }, rows, draft.stops.length < 2 ? h("button", { class: "link", onClick: () => { draft.stops.push(""); paint(); } }, "+ Add a stop (P5 each)") : null));
         }
-        const fare = estimateFare({ vehicle: draft.vehicle, km, task: draft.task, stops: draft.stops.length });
-        if (draft.dest) {
-            put(body, h("div", { class: "chips", style: "margin-top:10px" }, [["home", "home"], ["work", "work"]].map(([k, l]) => {
-                const b = h("button", { class: "chip", style: "min-height:40px;font-size:14px" }, t("saveAs", { label: t(l) }));
-                b.onclick = () => { store.setSaved(k, draft.dest); b.textContent = "✓ " + t("savedAs", { label: t(l) }); b.disabled = true; };
-                return b;
-            })));
-        }
-        const a = draft.pickup && draft.pickup.lat != null ? draft.pickup : null, b = draft.dest && draft.dest.lat != null ? draft.dest : null;
-        if (a && b) {
-            const mapBox = h("div", { class: "map", hidden: !store.maps });
-            const toggle = h("button", { class: "link" }, store.maps ? t("hideMap") : t("showMap"));
-            let ctl = null;
-            const open = () => { mapBox.hidden = false; if (!ctl) routeMap(mapBox, { from: a, to: b }).then(c => { ctl = c; }); };
-            toggle.onclick = () => { const on = mapBox.hidden; if (on) open(); else mapBox.hidden = true; toggle.textContent = on ? t("hideMap") : t("showMap"); if (on) store.setMaps(true); };
-            put(body, toggle, mapBox); if (store.maps) open();
-        }
-        put(body, h("div", { style: "margin:18px 0" }, ticket(fare, [h("b", null, t("estimate")), "≈ " + km + " " + t("km")])));
+        const fare = fareFor(draft.task === "delivery" ? "delivery" : draft.vehicle);
         if (draft.task === "ride") {
-            put(body, h("h3", null, t("rideType")), h("div", { class: "opts" },
+            put(sheet, h("h3", null, t("rideType")), h("div", { class: "opts" },
                 [["standard", "standardSub"], ["premium", "premiumSub"], ["xl", "xlSub"]].map(([v, sub]) =>
                     h("button", { class: "opt", "aria-pressed": draft.vehicle === v ? "true" : "false", onClick: () => { draft.vehicle = v; paint(); } },
-                        icon("car"), h("span", { class: "grow" }, h("b", null, t(v)), h("small", null, t(sub))), h("b", null, money(estimateFare({ vehicle: v, km, task: draft.task, stops: draft.stops.length })))))));
-        }
-        put(body, h("h3", null, t("payWith")), h("div", { class: "opts" },
-            [["cash", "cash", "cashSub"], ["mobile_money", "mobileMoney", "mobileMoneySub"]].map(([v, l, s]) =>
+                        icon("car"), h("span", { class: "grow" }, h("b", null, t(v)), h("small", null, t(sub))), h("b", null, money(fareFor(v)))))));
+        } else put(sheet, h("div", { style: "margin:14px 0" }, ticket(fare, [h("b", null, t("estimate")), "≈ " + km + " " + t("km")])));
+        put(sheet, h("div", { class: "chips", style: "margin-top:12px" }, [["home", "home"], ["work", "work"]].map(([k, l]) => {
+            const b = h("button", { class: "chip", style: "min-height:40px;font-size:14px" }, t("saveAs", { label: t(l) }));
+            b.onclick = () => { store.setSaved(k, draft.dest); b.textContent = "✓ " + t("savedAs", { label: t(l) }); b.disabled = true; };
+            return b;
+        })));
+        put(sheet, h("h3", null, t("payWith")), h("div", { class: "opts" },
+            [["cash", "cash", "cashSub"], ["mobile_money", "mobileMoney", "mobileMoneySub"]].map(([v, l, s2]) =>
                 h("button", { class: "opt", "aria-pressed": draft.pay === v ? "true" : "false", onClick: () => { draft.pay = v; paint(); } },
-                    icon("wallet"), h("span", { class: "grow" }, h("b", null, t(l)), h("small", null, t(s)))))));
+                    icon("wallet"), h("span", { class: "grow" }, h("b", null, t(l)), h("small", null, t(s2)))))));
         const notes = h("textarea", { id: "notes", rows: "2", maxlength: "300", placeholder: t("notesHint"), value: draft.notes, style: "width:100%;border-radius:14px;border:2px solid var(--line);padding:12px 16px;background:var(--surface)" });
         notes.addEventListener("input", () => { draft.notes = notes.value; });
-        put(body, h("h3", null, t("notes")), notes);
+        put(sheet, h("h3", null, t("notes")), notes, h("p", { class: "muted small", style: "margin:10px 2px 0" }, t("fareFinal")));
 
         const go2 = h("button", { class: "btn go" }, (draft.task === "delivery" ? t("requestParcel") : t("requestRide")) + " · " + money(fare));
         go2.onclick = () => busy(go2, async () => {
             if (!draft.pickup) return go("/rider/where/pickup");
             try {
                 const { ride } = await api("/rides", { method: "POST", body: {
-                    pickup: draft.pickup.name, dropoff: placeLabel(draft.dest), vehicle: draft.vehicle, distanceKm: km, stops: draft.stops.filter(x => x && x.trim()),
+                    pickup: tag(draft.pickup), dropoff: tag(draft.dest), pickupPoint: A(), dropoffPoint: B(), vehicle: draft.vehicle, distanceKm: km, stops: draft.stops.filter(x => x && x.trim()),
                     notes: draft.notes, paymentMethod: draft.pay, taskType: draft.task === "delivery" ? "delivery" : undefined } });
                 store.setActiveRide(ride.id); resetDraft(); enablePush(); go("/rider/ride/" + ride.id, true);
             } catch (e) {
@@ -192,15 +276,18 @@ export function trip() {
         actions.replaceChildren(go2);
     };
 
+    mapBox.hidden = true;
     paint();
+    const ready = () => { showMap(); loadRoute(); paint(); };
     if (!draft.pickup && navigator.geolocation) {
-        body.prepend(spinner(t("locating")));
+        sheet.prepend(spinner(t("locating")));
         navigator.geolocation.getCurrentPosition(
-            pos => { const { latitude: lat, longitude: lng } = pos.coords; draft.pickup = { name: describeGps(lat, lng), lat, lng }; paint(); },
+            pos => { const { latitude: lat, longitude: lng } = pos.coords; draft.pickup = { name: t("myLocation"), lat, lng }; ready(); },
             () => { toast(t("locationDenied"), "error"); go("/rider/where/pickup", true); },
             { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
     } else if (!draft.pickup) { go("/rider/where/pickup", true); }
-    return { el };
+    else ready();
+    return { el, dispose: () => { gone = true; if (mapCtl) mapCtl.destroy(); } };
 }
 
 // ---------------------------------------------------------------- ride
@@ -286,7 +373,7 @@ export function ride({ id }) {
             put(actions, claim);
             const share = h("button", { class: "btn ghost" }, icon("share"), t("receipt"));
             share.onclick = () => {
-                const text = "CabLink receipt\n" + r.pickup.replace(/\s*\(-?\d+\.\d+,-?\d+\.\d+\)/, "") + " → " + r.dropoff + "\nFare: " + money(r.fare) + " (" + (r.paymentMethod === "cash" ? "cash" : "mobile money") + ")" +
+                const text = "CabLink receipt\n" + clean(r.pickup) + " → " + clean(r.dropoff) + "\nFare: " + money(r.fare) + " (" + (r.paymentMethod === "cash" ? "cash" : "mobile money") + ")" +
                     (r.driverName ? "\nDriver: " + r.driverName : "") + (r.assignedVehicle ? " · " + r.assignedVehicle.makeModel + (r.assignedVehicle.plate ? " " + r.assignedVehicle.plate : "") : "") +
                     "\n" + new Date(r.completedAt || r.updatedAt || Date.now()).toLocaleString("en-GB") + "\nTrip ID: " + r.id;
                 window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
@@ -312,7 +399,7 @@ export function ride({ id }) {
             put(actions, h("button", { class: r.rating ? "btn" : "link", onClick: () => go("/rider/home") }, t("done")));
         } else {
             store.setActiveRide(null);
-            put(holder, h("div", { class: "empty" }, h("b", null, t("status_CANCELLED")), h("p", null, r.pickup + " → " + r.dropoff)));
+            put(holder, h("div", { class: "empty" }, h("b", null, t("status_CANCELLED")), h("p", null, clean(r.pickup) + " → " + clean(r.dropoff))));
             put(actions, h("button", { class: "btn", onClick: () => go("/rider/home") }, t("done")));
         }
     };
@@ -346,7 +433,7 @@ export async function trips() {
         const mine = rides.filter(r => r.passengerAccountId === store.account.id).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
         body.replaceChildren(mine.length ? h("div", { class: "list" }, mine.map(r => h("button", { class: "item", onClick: () => go("/rider/ride/" + r.id) },
             h("span", { class: "lead" }, icon(r.taskType === "delivery" ? "box" : "car")),
-            h("span", { class: "grow" }, h("b", null, r.dropoff), h("small", null, (r.status === "MATCHING" && Date.now() - new Date(r.createdAt) > 45 * 60 * 1000 ? t("expired") : statusLabel(r.status)) + " · " + ago(r.createdAt))), h("b", null, money(r.fare)))))
+            h("span", { class: "grow" }, h("b", null, clean(r.dropoff)), h("small", null, (r.status === "MATCHING" && Date.now() - new Date(r.createdAt) > 45 * 60 * 1000 ? t("expired") : statusLabel(r.status)) + " · " + ago(r.createdAt))), h("b", null, money(r.fare)))))
             : h("div", { class: "empty" }, h("b", null, t("noTrips")), t("noTripsSub")));
     }).catch(e => body.replaceChildren(h("div", { class: "empty" }, h("b", null, e.message), h("button", { class: "link", onClick: () => location.reload() }, t("retry")))));
     return { el };

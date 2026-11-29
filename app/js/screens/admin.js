@@ -41,7 +41,7 @@ export function admin() {
             if (!list.length) return empty();
             const live = list.filter(r => isActive(r.status)).length;
             return h("div", null, h("p", { class: "muted" }, live + " active · " + list.length + " shown"), list.map(r => card(
-                row(h("span", { class: "grow" }, h("b", null, r.pickup.replace(/\s*\(-?\d+\.\d+,-?\d+\.\d+\)/, "") + " → " + r.dropoff), h("small", null, statusLabel(r.status) + " · " + money(r.fare) + " · " + ago(r.createdAt) + (r.driverName ? " · " + r.driverName : ""))),
+                row(h("span", { class: "grow" }, h("b", null, String(r.pickup).replace(/\s*\(-?\d+\.\d+,\s*-?\d+\.\d+\)/, "") + " → " + String(r.dropoff).replace(/\s*\(-?\d+\.\d+,\s*-?\d+\.\d+\)/, "")), h("small", null, statusLabel(r.status) + " · " + money(r.fare) + " · " + ago(r.createdAt) + (r.driverName ? " · " + r.driverName : ""))),
                     isActive(r.status) ? h("button", { class: "chip", onClick: () => act(() => api("/rides/" + encodeURIComponent(r.id), { method: "PATCH", body: { status: "CANCELLED" } })) }, t("cancel")) : null))));
         },
         async safety() {

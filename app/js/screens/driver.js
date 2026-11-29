@@ -8,7 +8,7 @@ import { enablePush } from "../push.js";
 import { routeMap } from "../map.js";
 import { prime, ping, keepAwake, release } from "../alerts.js";
 import { coordsFromLabel } from "../places.js";
-import { announcements, put, ticket, routeBlock, isActive, sosSheet, openSheet } from "./common.js";
+import { announcements, put, ticket, routeBlock, isActive, sosSheet, openSheet, clean } from "./common.js";
 
 const coordsIn = text => { const m = /\((-?\d+\.\d+),(-?\d+\.\d+)\)/.exec(text || ""); return m ? m[1] + "," + m[2] : null; };
 const navUrl = place => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(coordsIn(place) || place + ", Botswana");
@@ -202,7 +202,7 @@ export async function earnings() {
         body.replaceChildren(avg ? h("p", { class: "muted", style: "margin:0 0 6px" }, "★ " + avg + " · " + rated.length + " " + t("ratings")) : "", h("div", { class: "big-stat" },
             h("div", null, h("b", null, money(sum(today))), h("small", { class: "muted" }, t("today"))), h("div", null, h("b", null, money(sum(week))), h("small", { class: "muted" }, t("thisWeek"))),
             h("div", null, h("b", null, money(sum(done))), h("small", { class: "muted" }, t("allTime"))), h("div", null, h("b", null, String(done.length)), h("small", { class: "muted" }, t("tripsDone")))),
-            done.length ? h("div", { class: "list" }, done.slice(0, 30).map(r => h("div", { class: "item" }, h("span", { class: "grow" }, h("b", null, r.dropoff), h("small", null, ago(r.createdAt))), h("b", null, money(r.fare)))))
+            done.length ? h("div", { class: "list" }, done.slice(0, 30).map(r => h("div", { class: "item" }, h("span", { class: "grow" }, h("b", null, clean(r.dropoff)), h("small", null, ago(r.createdAt))), h("b", null, money(r.fare)))))
                 : h("div", { class: "empty" }, h("b", null, t("noTrips")), t("noTripsSub")));
         api("/driver/balance").then(b => {
             if (!b.rides) return;

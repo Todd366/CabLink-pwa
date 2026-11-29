@@ -105,4 +105,19 @@ router.get("/drivers/nearby-count", sec.requireAuth, async (req, res) => {
     } catch (e) { res.status(500).json({ success: false, error: "Failed to count drivers" }); }
 });
 
+// Approximate positions of online drivers for the rider's map (about 200 m grid, no identities).
+router.get("/drivers/nearby", sec.requireAuth, async (req, res) => {
+    try {
+        const geo = require("../geo/geo");
+        const lat = Number(req.query.lat), lng = Number(req.query.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return res.json({ success: true, drivers: [] });
+        const snap = n => Math.round(Number(n) / 0.002) * 0.002;
+        const drivers = (await registry.all())
+            .filter(d => d.status === "ONLINE" && Date.now() - new Date(d.updatedAt || 0).getTime() < 10 * 60000 && Number.isFinite(Number(d.lat)) && Number.isFinite(Number(d.lng)))
+            .filter(d => geo.haversineKm({ lat, lng }, { lat: Number(d.lat), lng: Number(d.lng) }) <= 15)
+            .slice(0, 15).map(d => ({ lat: snap(d.lat), lng: snap(d.lng) }));
+        res.json({ success: true, drivers });
+    } catch (e) { res.status(500).json({ success: false, error: "Failed to load drivers" }); }
+});
+
 module.exports = router;

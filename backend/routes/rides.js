@@ -77,23 +77,32 @@ async function authorizeTransition(req, res, next) {
 }
 
 // Passengers never choose their identity or price.
-function bindPassengerAndFare(req, res, next) {
-    const b = req.body || {};
-    const stops = Array.isArray(b.stops) ? b.stops.filter(x => typeof x === "string" && x.trim()).slice(0, 3) : [];
-    // straight-line floor: the fare can never be priced on less than the crow-flies distance
-    let km = b.distanceKm;
+const routing = require("../geo/routing");
+const okPoint = p => p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) && Math.abs(Number(p.lat)) <= 90 && Math.abs(Number(p.lng)) <= 180;
+async function bindPassengerAndFare(req, res, next) {
     try {
-        const A = geo.coordsFromLabel(b.pickup), B = geo.coordsFromLabel(b.dropoff);
-        if (A && B) { const d = geo.haversineKm(A, B); if (!(Number(km) >= d)) km = d; }
-    } catch (e) { /* never block booking on a geo hiccup */ }
-    const f = calcFare({ vehicle: b.vehicle, distanceKm: km, stops, taskType: b.taskType });
-    req.body = Object.assign({}, b, {
-        passenger: req.account.id,
-        fare: f.total,
-        distanceKm: f.distanceKm,
-        stops
-    });
-    next();
+        const b = req.body || {};
+        const stops = Array.isArray(b.stops) ? b.stops.filter(x => typeof x === "string" && x.trim()).slice(0, 3) : [];
+        // The distance is never taken from the client. With exact points we ask the road router;
+        // otherwise (or if it is down) the straight-line floor below still applies.
+        let km = b.distanceKm;
+        let A = null, B = null;
+        try {
+            A = okPoint(b.pickupPoint) ? { lat: Number(b.pickupPoint.lat), lng: Number(b.pickupPoint.lng) } : geo.coordsFromLabel(b.pickup);
+            B = okPoint(b.dropoffPoint) ? { lat: Number(b.dropoffPoint.lat), lng: Number(b.dropoffPoint.lng) } : geo.coordsFromLabel(b.dropoff);
+        } catch (e) { /* never block booking on a geo hiccup */ }
+        if (A && B) {
+            const d = geo.haversineKm(A, B);
+            if (okPoint(b.pickupPoint) && okPoint(b.dropoffPoint)) {
+                const r = await routing.routeBetween(A, B);
+                km = Math.max(r.distanceKm, d);
+            } else if (!(Number(km) >= d)) km = d;
+        }
+        const f = calcFare({ vehicle: b.vehicle, distanceKm: km, stops, taskType: b.taskType });
+        req.body = Object.assign({}, b, { passenger: req.account.id, fare: f.total, distanceKm: f.distanceKm, stops });
+        delete req.body.pickupPoint; delete req.body.dropoffPoint;
+        next();
+    } catch (e) { next(e); }
 }
 
 // What a driver may see about an open request: no phone numbers.
