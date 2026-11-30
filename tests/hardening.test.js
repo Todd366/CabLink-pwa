@@ -49,7 +49,8 @@ test("launch hardening: completion, wallet PIN, delete account, fare floor", asy
   const bypass2 = await call(Dl.token, "PATCH", "/api/rides/" + ride.id + "/state", { status: "COMPLETED" });
   assert.ok([403, 404].includes(bypass2.status), "state route must not complete a ride: " + bypass2.status);
 
-  for (const st of ["DRIVER_ARRIVED", "PICKED_UP", "STARTED"]) assert.equal((await call(Dl.token, "PATCH", "/api/rides/" + ride.id, { status: st })).status, 200, "step " + st);
+  const tripPin = (await call(R.tok, "GET", "/api/rides/" + ride.id)).body.ride.pin;
+  for (const st of ["DRIVER_ARRIVED", "PICKED_UP", "STARTED"]) assert.equal((await call(Dl.token, "PATCH", "/api/rides/" + ride.id, st === "PICKED_UP" ? { status: st, pin: tripPin } : { status: st })).status, 200, "step " + st);
   // after STARTED the generic PATCH still cannot complete
   assert.equal((await call(Dl.token, "PATCH", "/api/rides/" + ride.id, { status: "COMPLETED", rating: 5 })).status, 403);
 

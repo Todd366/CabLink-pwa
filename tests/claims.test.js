@@ -20,7 +20,7 @@ test("simultaneous reward claims pay out exactly once", async () => {
     await call(Dt, "POST", "/api/drivers/online", { lat: -24.6, lng: 25.9 });
     const ride = (await call(R.token, "POST", "/api/rides", { pickup: "Mochudi", dropoff: "Gaborone", vehicle: "standard", distanceKm: 40, paymentMethod: "cash" })).body.ride;
     await call(Dt, "PATCH", "/api/rides/" + ride.id + "/accept", {});
-    for (const s of ["DRIVER_ARRIVED", "PICKED_UP", "STARTED"]) await call(Dt, "PATCH", "/api/rides/" + ride.id, { status: s });
+    for (const s of ["DRIVER_ARRIVED", "PICKED_UP", "STARTED"]) await call(Dt, "PATCH", "/api/rides/" + ride.id, s === "PICKED_UP" ? { status: s, pin: (await call(R.token, "GET", "/api/rides/" + ride.id)).body.ride.pin } : { status: s });
     // completing twice at the same time must create one driver reward only
     await Promise.all([call(Dt, "PATCH", "/api/rides/" + ride.id + "/complete", {}), call(Dt, "PATCH", "/api/rides/" + ride.id + "/complete", {})]);
 

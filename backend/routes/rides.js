@@ -68,6 +68,14 @@ async function authorizeTransition(req, res, next) {
         if (isDriver && DRIVER_STEPS.includes(target)) {
             // never let a client choose who the driver is
             if (req.body) { delete req.body.driverId; delete req.body.driverName; }
+            // The rider shows a 4-digit code before the trip starts, so nobody rides in the wrong car.
+            if (target === "PICKED_UP" && ride.pin) {
+                const lim = await rateLimiter.checkAndRecord({ key: "trippin:" + ride.id, maxAttempts: 8, windowMs: 10 * 60 * 1000 });
+                const given = String((req.body || {}).pin || "").trim();
+                if (!lim.allowed) return res.status(429).json({ success: false, error: "Too many wrong codes. Ask the rider to contact CabLink." });
+                if (given !== ride.pin) return res.status(403).json({ success: false, code: "PIN_REQUIRED", error: given ? "That code is not right. Ask the rider for their 4-digit trip code." : "Ask the rider for their 4-digit trip code." });
+            }
+            if (req.body) delete req.body.pin;
             return next();
         }
         return res.status(403).json({ success: false, error: "You cannot change this ride" });
@@ -76,7 +84,23 @@ async function authorizeTransition(req, res, next) {
     }
 }
 
+// The trip PIN belongs to the rider. Drivers only learn that one is needed; everyone else sees nothing.
+const crypto = require("crypto");
+function hidePin(node, me, depth = 0) {
+    if (!node || typeof node !== "object" || depth > 5) return node;
+    if (Array.isArray(node)) return node.map(x => hidePin(x, me, depth + 1));
+    const out = {};
+    for (const [k, v] of Object.entries(node)) out[k] = k === "pin" || typeof v !== "object" || v === null ? v : hidePin(v, me, depth + 1);
+    if ("pin" in node && node.pin) {
+        const mine = me && (me.role === "ADMIN" || node.passengerAccountId === me.id);
+        if (!mine) { delete out.pin; out.pinRequired = true; }
+    }
+    return out;
+}
+router.use((req, res, next) => { const j = res.json.bind(res); res.json = body => j(hidePin(body, req.account)); next(); });
+
 // Passengers never choose their identity or price.
+const rateLimiter = require("../services/rate_limiter_service");
 const routing = require("../geo/routing");
 const nego = require("../pricing/negotiation");
 const push = require("../services/push_service");
@@ -254,7 +278,7 @@ router.post("/", sec.requireAuth, sec.limit("ride-create", 6, 10 * 60 * 1000), o
                     taskType === "delivery" ? "delivery" : undefined
             });
 
-        if (fairFare) await rideEngine.updateRide(ride.id, { fairFare: Number(fairFare) }).catch(() => {});
+        await rideEngine.updateRide(ride.id, Object.assign({ pin: String(crypto.randomInt(0, 10000)).padStart(4, "0") }, fairFare ? { fairFare: Number(fairFare) } : {})).catch(() => {});
         // Move ride into matching state.
         const matching =
             await rideEngine.transition(
@@ -505,6 +529,38 @@ router.post("/:id/counter/:driverId/accept", sec.requireAuth, sec.limit("ride-co
         events.recordEvent("DRIVER_ASSIGNED", { rideId: r.id, driverId: driver.id, agreedFare: c.price });
         res.json(result);
     } catch (e) { res.status(500).json({ success: false, error: "Failed to accept the counter-offer" }); }
+});
+
+// ============================================================
+// Trip chat: only the rider and the assigned driver, only while the trip is live.
+//   GET  /:id/messages    POST /:id/messages {text}
+// ============================================================
+const LIVE = ["DRIVER_ASSIGNED", "DRIVER_ARRIVED", "PICKED_UP", "STARTED"];
+async function chatRide(req, res) {
+    const r = await rideEngine.getRide(req.params.id);
+    const a = req.account;
+    const asPassenger = r && r.passengerAccountId === a.id, asDriver = r && (r.driverId === a.id || r.driverAccountId === a.id);
+    if (!r || !(asPassenger || asDriver)) { res.status(404).json({ success: false, error: "Ride not found" }); return null; }
+    return { r, side: asPassenger ? "passenger" : "driver" };
+}
+router.get("/:id/messages", sec.requireAuth, async (req, res) => {
+    try {
+        const c = await chatRide(req, res); if (!c) return;
+        res.json({ success: true, live: LIVE.includes(c.r.status), messages: (c.r.chat || []).slice(-80).map(m => ({ from: m.from, text: m.text, at: m.at, mine: m.from === c.side })) });
+    } catch (e) { res.status(500).json({ success: false, error: "Failed to load messages" }); }
+});
+router.post("/:id/messages", sec.requireAuth, sec.limit("ride-chat", 40, 60 * 1000), async (req, res) => {
+    try {
+        const c = await chatRide(req, res); if (!c) return;
+        if (!LIVE.includes(c.r.status)) return res.status(409).json({ success: false, error: "Messages are only open while your trip is under way" });
+        const text = String((req.body || {}).text || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 300);
+        if (!text) return res.status(400).json({ success: false, error: "Type a message first" });
+        const msg = { from: c.side, text, at: new Date().toISOString() };
+        await rideEngine.updateRide(c.r.id, { chat: [...(c.r.chat || []), msg].slice(-100) });
+        const other = c.side === "passenger" ? (c.r.driverId || c.r.driverAccountId) : c.r.passenger;
+        if (other) push.sendToAccount(other, { title: c.side === "passenger" ? "Message from your rider" : "Message from your driver", body: text.slice(0, 80), tag: "cablink-chat-" + c.r.id, data: { rideId: c.r.id, type: "CHAT" } }).catch(() => {});
+        res.status(201).json({ success: true, message: Object.assign({}, msg, { mine: true }) });
+    } catch (e) { res.status(500).json({ success: false, error: "Failed to send message" }); }
 });
 
 // ============================================================

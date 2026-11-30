@@ -84,7 +84,8 @@ test("full lifecycle and abuse scenarios against the real backend", async () => 
   log("INFO", "driver location for live map", JSON.stringify(dloc.body));
   const spy = await call(R2.tok, "GET", "/api/rides/" + ride.id + "/driver-location");
   log(spy.status === 403, "stranger cannot track a driver", spy.status);
-  for (const s of ["DRIVER_ARRIVED", "PICKED_UP", "STARTED"]) { const r = await t(winner.token, s); log(r.status === 200, "driver -> " + s, r.status); }
+  const tripPin = (await call(R.tok, "GET", "/api/rides/" + ride.id)).body.ride.pin;
+  for (const s of ["DRIVER_ARRIVED", "PICKED_UP", "STARTED"]) { const r = await call(winner.token, "PATCH", "/api/rides/" + ride.id, s === "PICKED_UP" ? { status: s, pin: tripPin } : { status: s }); log(r.status === 200, "driver -> " + s, r.status); }
   const done = await call(winner.token, "PATCH", "/api/rides/" + ride.id + "/complete", {});
   log(done.status === 200, "driver completes trip", done.status + " " + JSON.stringify(done.body).slice(0, 120));
   const fin = await call(R.tok, "GET", "/api/rides/" + ride.id);
@@ -167,7 +168,7 @@ test("full lifecycle and abuse scenarios against the real backend", async () => 
   const retake = await call(D2t.token, "PATCH", "/api/rides/" + j1.body.ride.id + "/accept", {});
   log(retake.status === 409, "a no-show driver cannot retake the same ride", retake.status);
   const j3 = await call(D2t.token, "PATCH", "/api/rides/" + j2.body.ride.id + "/accept", {});
-  for (const st of ["DRIVER_ARRIVED", "PICKED_UP"]) await call(D2t.token, "PATCH", "/api/rides/" + j2.body.ride.id, { status: st });
+  for (const st of ["DRIVER_ARRIVED", "PICKED_UP"]) await call(D2t.token, "PATCH", "/api/rides/" + j2.body.ride.id, st === "PICKED_UP" ? { status: st, pin: (await call(R4.tok, "GET", "/api/rides/" + j2.body.ride.id)).body.ride.pin } : { status: st });
   const mid = await call(R4.tok, "PATCH", "/api/rides/" + j2.body.ride.id, { status: "CANCELLED" });
   log(mid.status === 409, "rider cannot cancel once in the car", mid.status);
   const force = await call(adminTok, "PATCH", "/api/rides/" + j2.body.ride.id, { status: "CANCELLED" });

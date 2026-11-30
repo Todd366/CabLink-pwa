@@ -200,3 +200,28 @@ p { margin: 0 0 12px; } .muted { color: var(--muted); } .small { font-size: 14px
 .counter .grow { min-width: 0; } .counter .grow small { display: block; color: var(--muted); }
 .counter .btn { min-height: 44px; padding: 0 16px; font-size: 16px; }
 .counter .btn { white-space: nowrap; } .counter .grow b { display: block; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- chat and trip code ---- */
+.chatlist { display: flex; flex-direction: column; gap: 8px; max-height: 42vh; overflow-y: auto; margin: 12px 0; padding: 2px; }
+.bubble { max-width: 82%; padding: 10px 14px; border-radius: 18px 18px 18px 4px; background: var(--flag-soft); word-wrap: break-word; }
+.bubble.mine { align-self: flex-end; background: var(--flag); color: #fff; border-radius: 18px 18px 4px 18px; }
+.chatrow { display: flex; gap: 8px; }
+.chatin { flex: 1; min-height: 52px; border-radius: 14px; border: 2px solid var(--line); padding: 0 14px; background: var(--surface); font: inherit; }
+.chatsend { width: auto; padding: 0 20px; }
+.pincard { background: var(--surface); border: 2px dashed var(--flag); border-radius: 18px; padding: 14px 16px; text-align: center; margin-bottom: 14px; }
+.pincard b { display: block; font-size: 40px; letter-spacing: .35em; text-indent: .35em; font-variant-numeric: tabular-nums; }
+.pincard small { display: block; color: var(--muted); }
+.unread::after { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #d93025; margin-left: 8px; }
+.pininput { width: 100%; min-height: 64px; font-size: 32px; text-align: center; letter-spacing: .5em; text-indent: .5em; border-radius: 16px; border: 2px solid var(--line); background: var(--surface); margin: 10px 0 14px; }
+
+/* ---- quick actions row ---- */
+.qrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.qa { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; border: 0; border-radius: 16px; background: var(--flag-soft); color: var(--flag); font: inherit; font-weight: 700; font-size: 13px; position: relative; cursor: pointer; padding: 8px 2px; text-decoration: none; }
+.qa.unread::after { position: absolute; top: 8px; right: 18px; margin: 0; }
+.qa.alert { color: #b3261e; }
+.page .map { height: 34vh; min-height: 200px; border-radius: 18px; }
+.sheet > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.chatlist, .chatrow { min-width: 0; width: 100%; box-sizing: border-box; }
+.chatin { min-width: 0; width: 100%; box-sizing: border-box; }
+.chatsend { flex: none; }
+.bubble { overflow-wrap: anywhere; box-sizing: border-box; }

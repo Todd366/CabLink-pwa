@@ -13,6 +13,8 @@ const FAQ = [
     ["Can I cancel a ride?", "Yes, any time before your driver picks you up. Once you are in the car only CabLink can close the trip, so contact us from Help if there is a problem."],
     ["My driver has not arrived", "Check the live map and the ETA on your ride screen, and call your driver from there. If you still cannot reach them, cancel and request again."],
     ["How do I stay safe?", "Share your trip so family can follow it live, check the plate number before you get in, and use the Safety button to alert us. Report anything that felt wrong afterwards."],
+    ["What is the trip code?", "Each trip has a private 4-digit code shown only on the rider's screen. Give it to your driver when you get in. The driver must enter it to start the trip, so you only ever ride with the driver you booked."],
+    ["Who can see my messages?", "Only you and your driver, and only while the trip is under way. If there is a safety report or dispute, CabLink support may read the messages for that trip."],
     ["Can I block a driver or passenger?", "Yes. After a trip choose 'Never match me with this driver'. You will not be matched with them again."],
     ["What are THB rewards?", "THB is the BSTM Ecosystem token. You can claim a reward for a completed trip once your wallet is saved in Account. THB is on a test network for now and has no cash value yet."],
     ["How do I become a driver?", "Choose Drive with CabLink, add your licence and vehicle details, and wait for approval. You can start taking requests once you are verified."],

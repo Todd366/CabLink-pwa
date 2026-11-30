@@ -8,7 +8,7 @@ import { enablePush } from "../push.js";
 import { routeMap } from "../map.js";
 import { prime, ping, keepAwake, release } from "../alerts.js";
 import { coordsFromLabel } from "../places.js";
-import { announcements, put, ticket, routeBlock, isActive, sosSheet, openSheet, clean, priceStepper } from "./common.js";
+import { announcements, put, ticket, routeBlock, isActive, sosSheet, openSheet, clean, priceStepper, chatSheet, unreadChat } from "./common.js";
 
 const coordsIn = text => { const m = /\((-?\d+\.\d+),(-?\d+\.\d+)\)/.exec(text || ""); return m ? m[1] + "," + m[2] : null; };
 const navUrl = place => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(coordsIn(place) || place + ", Botswana");
@@ -158,17 +158,29 @@ export function job({ id }) {
     const here = () => new Promise(res => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res(null), { timeout: 8000, maximumAge: 20000 }) : res(null));
     const startMap = (r, box) => {
         const from = coordsFromLabel(r.pickup), to = coordsFromLabel(r.dropoff);
-        routeMap(box, { from, to }).then(c => { mapCtl = c; const tick = async () => { const me = await here(); if (me) { c.update({ from, to, driver: me }); api("/drivers/online", { method: "POST", body: me }).catch(() => {}); } }; tick(); beat = setInterval(tick, 15000); });
+        routeMap(box, { from, to }).then(c => { mapCtl = c; let line = null; if (from && to) api("/geo/route?fromLat=" + from.lat + "&fromLng=" + from.lng + "&toLat=" + to.lat + "&toLng=" + to.lng).then(rt => { line = rt.geometry; c.update({ from, to, route: line }); }).catch(() => {}); const tick = async () => { const me = await here(); if (me) { c.update({ from, to, driver: me, route: line }); api("/drivers/online", { method: "POST", body: me }).catch(() => {}); } }; tick(); beat = setInterval(tick, 15000); });
     };
     const callPassenger = async () => { try { const c = await api("/rides/" + encodeURIComponent(id) + "/contact"); location.href = "tel:" + c.phone; } catch (e) { toast(e.message, "error"); } };
 
     const advance = async (r, btn) => {
         const [to] = NEXT[r.status];
+        if (to === "PICKED_UP" && r.pinRequired) return askCode(r);
         try {
             if (to === "COMPLETED") await api("/rides/" + encodeURIComponent(id) + "/complete", { method: "PATCH", body: {} });
             else await api("/rides/" + encodeURIComponent(id), { method: "PATCH", body: { status: to } });
             await refresh();
         } catch (e) { toast(e.message, "error"); }
+    };
+    // The rider shows a 4-digit code; entering it proves this is the right person in the right car.
+    const askCode = r => {
+        const code = h("input", { class: "pininput", inputmode: "numeric", pattern: "[0-9]*", maxlength: "4", autocomplete: "one-time-code", "aria-label": t("enterCode") });
+        const ok = h("button", { class: "btn go" }, t("confirmPickup"));
+        const close = openSheet(h("h2", null, t("enterCode")), h("p", { class: "muted small" }, t("enterCodeHelp")), code, ok);
+        ok.onclick = () => busy(ok, async () => {
+            if (!/^\d{4}$/.test(code.value.trim())) return toast(t("enterCode"), "error");
+            try { await api("/rides/" + encodeURIComponent(id), { method: "PATCH", body: { status: "PICKED_UP", pin: code.value.trim() } }); close(); await refresh(); }
+            catch (e) { toast(e.message, "error"); code.value = ""; code.focus(); }
+        });
     };
     const cancel = () => {
         const close = openSheet(h("h2", null, t("cancel") + "?"),
@@ -202,14 +214,16 @@ export function job({ id }) {
             h("div", { style: "margin-top:16px" }, ticket(r.fare, [h("b", null, r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")), r.distanceKm + " " + t("km")])));
         const [, labelKey] = NEXT[r.status] || [];
         if (labelKey) { const b = h("button", { class: "btn go" }, t(labelKey)); b.onclick = () => busy(b, () => advance(r, b)); put(actions, b); }
-        put(actions, h("a", { class: "btn quiet", href: navUrl(toPickup ? r.pickup : r.dropoff), target: "_blank", rel: "noopener" }, icon("nav"), "Navigate"),
-            h("button", { class: "btn ghost", onClick: callPassenger }, icon("phone"), t("callPassenger")),
-            h("button", { class: "btn quiet", onClick: () => sosSheet(r) }, icon("shield"), t("safety")));
+        put(actions, h("div", { class: "qrow" },
+            h("a", { class: "qa", href: navUrl(toPickup ? r.pickup : r.dropoff), target: "_blank", rel: "noopener" }, icon("nav", 22), t("navShort")),
+            h("button", { class: "qa", onClick: callPassenger }, icon("phone", 22), t("callShort")),
+            h("button", { class: "qa" + (unreadChat(r, "driver") ? " unread" : ""), onClick: () => chatSheet(id, "driver") }, icon("chat", 22), t("message")),
+            h("button", { class: "qa alert", onClick: () => sosSheet(r) }, icon("shield", 22), t("safety"))));
         if (toPickup) put(actions, h("button", { class: "link", onClick: cancel }, t("cancel")));
     };
     const refresh = async () => {
         const { ride: r } = await api("/rides/" + encodeURIComponent(id));
-        const key = r.status; if (key !== lastKey) { lastKey = key; draw(r); }
+        const key = r.status + "|" + (r.chat || []).length; if (key !== lastKey) { lastKey = key; draw(r); }
         if (banner) { banner.remove(); banner = null; } return r;
     };
     put(holder, spinner());

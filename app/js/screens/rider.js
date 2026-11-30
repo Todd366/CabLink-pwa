@@ -9,7 +9,7 @@ import { routeMap, pinPicker, liveMap } from "../map.js";
 import { estimateFare } from "../fare.js";
 import { enablePush } from "../push.js";
 import { etaMinutes } from "../eta.js";
-import { shareTrip, announcements, put, ticket, routeBlock, statusLabel, isActive, sosSheet, stars, openSheet, clean, bandOf, priceStepper } from "./common.js";
+import { shareTrip, announcements, put, ticket, routeBlock, statusLabel, isActive, sosSheet, stars, openSheet, clean, bandOf, priceStepper, chatSheet, unreadChat } from "./common.js";
 
 // The trip being built. Lives in memory so each screen only asks one thing.
 export const draft = { task: "ride", dest: null, pickup: null, km: null, vehicle: "standard", pay: "cash", notes: "", stops: [], offer: null };
@@ -316,7 +316,9 @@ export function ride({ id }) {
         const from = coordsFromLabel(r.pickup), to = coordsFromLabel(r.dropoff);
         routeMap(box, { from, to }).then(c => {
             mapCtl = c;
-            const tick = async () => { try { const { location } = await api("/rides/" + encodeURIComponent(id) + "/driver-location"); c.update({ from, to, driver: location }); } catch (e) { /* keep last position */ } };
+            let line = null;
+            if (from && to) api("/geo/route?fromLat=" + from.lat + "&fromLng=" + from.lng + "&toLat=" + to.lat + "&toLng=" + to.lng).then(rt => { line = rt.geometry; c.update({ from, to, route: line }); }).catch(() => {});
+            const tick = async () => { try { const { location } = await api("/rides/" + encodeURIComponent(id) + "/driver-location"); c.update({ from, to, driver: location, route: line }); } catch (e) { /* keep last position */ } };
             tick(); locTimer = setInterval(tick, 8000);
         });
     };
@@ -364,14 +366,17 @@ export function ride({ id }) {
             if (store.maps) startMap(r, liveBox);
             const etaLine = h("p", { class: "muted", style: "margin:-2px 0 10px", id: "eta" });
             if (r.status === "DRIVER_ASSIGNED") startEta(r, etaLine);
-            put(holder, h("h1", null, head), etaLine,
+            const pinCard = r.pin && ["DRIVER_ASSIGNED", "DRIVER_ARRIVED"].includes(r.status) ? h("div", { class: "pincard" }, h("small", null, t("tripCode")), h("b", null, r.pin), h("small", null, t("tripCodeHelp"))) : null;
+            put(holder, liveBox, h("h1", { style: "margin-top:14px" }, head), etaLine, pinCard,
                 h("div", { class: "steps" }, [t("status_DRIVER_ASSIGNED"), t("status_DRIVER_ARRIVED"), t("status_STARTED")].map((s, i) => h("div", { class: i + 1 <= lvl ? "on" : "" }, s))),
                 h("div", { class: "list", style: "margin-bottom:16px" }, h("div", { class: "item", style: "cursor:default" }, avatar(r.driverName),
                     h("span", { class: "grow" }, h("b", null, r.driverName || t("driver")), h("small", null, r.assignedVehicle ? r.assignedVehicle.makeModel : "")), r.assignedVehicle ? plate(r.assignedVehicle.plate) : null)),
-                mapBtn, liveBox, route, h("div", { style: "margin-top:18px" }, ticket(r.fare, [h("b", null, money(r.fare)), r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")])));
-            put(actions, h("button", { class: "btn", onClick: callOther }, icon("phone"), t("callDriver")),
-                h("button", { class: "btn quiet", onClick: () => shareTrip(r) }, icon("share"), t("shareTrip")),
-                h("button", { class: "btn quiet", onClick: () => sosSheet(r) }, icon("shield"), t("safety")));
+                mapBtn, route, h("div", { style: "margin-top:18px" }, ticket(r.fare, [h("b", null, money(r.fare)), r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")])));
+            put(actions, h("div", { class: "qrow" },
+                h("button", { class: "qa", onClick: callOther }, icon("phone", 22), t("callShort")),
+                h("button", { class: "qa" + (unreadChat(r, "passenger") ? " unread" : ""), onClick: () => chatSheet(id, "passenger") }, icon("chat", 22), t("message")),
+                h("button", { class: "qa", onClick: () => shareTrip(r) }, icon("share", 22), t("shareShort")),
+                h("button", { class: "qa alert", onClick: () => sosSheet(r) }, icon("shield", 22), t("safety"))));
             if (r.status === "DRIVER_ASSIGNED" || r.status === "DRIVER_ARRIVED") put(actions, h("button", { class: "link", onClick: cancel }, t("cancelRide")));
         } else if (r.status === "COMPLETED") {
             store.setActiveRide(null);
@@ -432,7 +437,7 @@ export function ride({ id }) {
 
     const refresh = async () => {
         const { ride: r } = await api("/rides/" + encodeURIComponent(id));
-        const key = r.status + "|" + (r.driverId || "") + "|" + (r.rating || "") + "|" + (r.counters || []).map(c => c.driverId + c.price).join(",");
+        const key = r.status + "|" + (r.driverId || "") + "|" + (r.rating || "") + "|" + (r.counters || []).map(c => c.driverId + c.price).join(",") + "|" + (r.chat || []).length;
         if (key !== lastKey) { lastKey = key; draw(r); }
         const w = el.querySelector("#wait");
         if (w && Date.now() - startedAt > 180000) w.textContent = t("stillLooking");

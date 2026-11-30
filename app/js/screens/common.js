@@ -14,6 +14,41 @@ export function openSheet(...kids) {
     return close;
 }
 
+// Trip chat between the rider and the driver. Polls while the sheet is open.
+const seenKey = id => "cl.chatseen." + id;
+export const unreadChat = (r, side) => {
+    const theirs = (r.chat || []).filter(m => m.from !== side).length;
+    let seen = 0; try { seen = Number(localStorage.getItem(seenKey(r.id))) || 0; } catch (e) { /* private mode */ }
+    return theirs > seen;
+};
+export function chatSheet(rideId, side) {
+    const list = h("div", { class: "chatlist", "aria-live": "polite" });
+    const input = h("input", { class: "chatin", maxlength: "300", placeholder: t("typeMessage"), "aria-label": t("typeMessage"), autocomplete: "off", enterkeyhint: "send" });
+    const send = h("button", { class: "btn go chatsend" }, t("send"));
+    let timer = null, shown = -1, live = true;
+    const render = msgs => {
+        if (msgs.length === shown) return;
+        shown = msgs.length; list.replaceChildren();
+        if (!msgs.length) list.append(h("p", { class: "muted small" }, t("noMessages")));
+        msgs.forEach(m => list.append(h("div", { class: "bubble" + (m.mine ? " mine" : "") }, m.text)));
+        list.scrollTop = list.scrollHeight;
+        try { localStorage.setItem(seenKey(rideId), String(msgs.filter(m => !m.mine).length)); } catch (e) { /* ignore */ }
+    };
+    const load = async () => {
+        if (!list.isConnected) { clearInterval(timer); return; }
+        try { const r = await api("/rides/" + encodeURIComponent(rideId) + "/messages"); live = r.live; render(r.messages || []); input.disabled = send.disabled = !live; if (!live) input.placeholder = t("chatClosed"); } catch (e) { /* keep what we have */ }
+    };
+    const submit = () => busy(send, async () => {
+        const text = input.value.trim(); if (!text || !live) return;
+        try { await api("/rides/" + encodeURIComponent(rideId) + "/messages", { method: "POST", body: { text } }); input.value = ""; shown = -1; await load(); input.focus(); }
+        catch (e) { toast(e.message, "error"); }
+    });
+    send.onclick = submit;
+    input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
+    const close = openSheet(h("h2", null, t("message")), list, h("div", { class: "chatrow" }, input, send));
+    load(); timer = setInterval(load, 4000);
+    return close;
+}
 export const ticket = (amount, lines) => h("div", { class: "ticket", role: "group", "aria-label": t("estimate") },
     h("div", { class: "amt" }, money(amount)),
     h("div", { class: "rest" }, lines.map(l => h("div", null, l))));
