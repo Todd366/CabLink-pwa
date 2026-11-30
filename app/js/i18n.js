@@ -12,6 +12,8 @@ const EN = {
     lowerPrice: "Lower the price", raisePrice: "Raise the price", counterOffers: "Counter-offers", counter: "Counter-offer", sendCounter: "Send counter-offer",
     counterSent: "Counter-offer sent. Waiting for the rider.", yourCounter: "Your counter-offer", acceptPrice: "Accept", declinePrice: "Decline",
     offerUpdated: "Offer updated", counterPrompt: "Propose your price", fairLabel: "Fair price", aboveFair: "{n}% above fair", belowFair: "{n}% below fair",
+    driveWithUs: "Drive with CabLink", driveWithUsSub: "Apply, or check your application",
+    stillChecking: "Still being checked. You can use CabLink as a passenger meanwhile.",
     counterSame: "Pick a price different from the current offer",
     waitingCounters: "Drivers may reply with their own price.",
     stillNeedHelp: "Still need help?", reportProblem: "Report a problem",

@@ -19,14 +19,24 @@ const sum = rides => rides.reduce((a, r) => a + (Number(r.fare) || 0), 0);
 export async function apply() {
     const me = store.account;
     const body = h("div", null, spinner());
-    const el = screen({ title: t("applyTitle"), back: () => go("/welcome"), body });
+    const leave = () => { store.setAsPassenger(true); go("/", true); };
+    const el = screen({ title: t("applyTitle"), back: leave, body });
     const draw = async () => {
         let status = "NONE";
         try { status = (await api("/drivers/application-status")).status; } catch (e) { toast(e.message, "error"); }
         body.replaceChildren(); const actions = [];
         if (status === "PENDING") {
+            const check = h("button", { class: "btn quiet" }, t("refresh"));
+            check.onclick = () => busy(check, async () => {
+                try {
+                    const a = (await api("/auth/me")).account; store.setAccount(a);
+                    if (a.role === "APPROVED_DRIVER") { store.setAsPassenger(false); go("/", true); } else { toast(t("stillChecking"), "info"); draw(); }
+                } catch (e) { toast(e.message, "error"); }
+            });
             put(body, h("div", { class: "empty" }, h("span", { class: "status", style: "justify-content:center;margin-bottom:16px" }, h("span", { class: "pulse" }), t("pendingTitle")), t("pendingSub")),
-                h("button", { class: "btn quiet", onClick: async () => { const a = (await api("/auth/me")).account; store.setAccount(a); go("/", true); } }, t("refresh")));
+                h("div", { style: "display:grid;gap:12px" }, check,
+                    h("button", { class: "btn ghost", onClick: leave }, t("useAsPassenger")),
+                    h("button", { class: "link", onClick: () => { store.clear(); go("/welcome", true); } }, t("logout"))));
         } else {
             if (status === "REJECTED") put(body, h("h1", null, t("rejectedTitle")), h("p", { class: "muted" }, t("rejectedSub")),
                 h("button", { class: "btn ghost", onClick: () => { store.setAsPassenger(true); go("/", true); } }, t("useAsPassenger")), h("h3", null, t("applyAgain")));
