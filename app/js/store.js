@@ -6,17 +6,18 @@ const ls = {
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { mem[k] = v; } },
     del(k) { try { localStorage.removeItem(k); } catch (e) { delete mem[k]; } }
 };
+const stripCoords = n => String(n || "").replace(/\s*\(-?\d+\.\d+,\s*-?\d+\.\d+\)/, "").trim();
 const json = (k, d) => { try { return JSON.parse(ls.get(k)) ?? d; } catch (e) { return d; } };
 
 export const store = {
     get token() { return ls.get("cl.token"); },
     get account() { return json("cl.account", null); },
     get lang() { return ls.get("cl.lang") || "en"; },
-    get recents() { return json("cl.recents", []); },
+    get recents() { return json("cl.recents", []).map(p => Object.assign({}, p, { name: stripCoords(p.name) })); },
     get contact() { return json("cl.contact", null); },
     get activeRide() { return ls.get("cl.ride"); },
     get intent() { return ls.get("cl.intent") || "rider"; },
-    get saved() { return json("cl.saved", {}); },
+    get saved() { const v = json("cl.saved", {}); for (const k in v) if (v[k]) v[k] = Object.assign({}, v[k], { name: stripCoords(v[k].name) }); return v; },
     setSaved(key, place) { const v = this.saved; v[key] = { name: place.name, region: place.region || "", lat: place.lat ?? null, lng: place.lng ?? null, km: place.km ?? null }; ls.set("cl.saved", JSON.stringify(v)); },
     get dismissed() { return json("cl.dismissed", []); },
     dismiss(id) { ls.set("cl.dismissed", JSON.stringify([...this.dismissed, id].slice(-30))); },

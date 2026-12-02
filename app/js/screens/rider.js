@@ -9,7 +9,7 @@ import { routeMap, pinPicker, liveMap } from "../map.js";
 import { estimateFare } from "../fare.js";
 import { enablePush } from "../push.js";
 import { etaMinutes } from "../eta.js";
-import { shareTrip, announcements, put, ticket, routeBlock, statusLabel, isActive, sosSheet, stars, openSheet, clean, bandOf, priceStepper, chatSheet, unreadChat } from "./common.js";
+import { shareTrip, announcements, put, ticket, routeBlock, statusLabel, isActive, sosSheet, stars, openSheet, clean, bandOf, priceStepper } from "./common.js";
 
 // The trip being built. Lives in memory so each screen only asks one thing.
 export const draft = { task: "ride", dest: null, pickup: null, km: null, vehicle: "standard", pay: "cash", notes: "", stops: [], offer: null };
@@ -30,6 +30,7 @@ export async function home() {
         h("div", { class: "grab" }),
         h("div", { id: "active" }),
         h("button", { class: "whereto", onClick: () => startTask("ride") }, icon("search", 24), h("span", { class: "grow" }, t("whereTo"))),
+        h("p", { class: "driverline", id: "online" }, t("loadingMap")),
         h("div", { class: "chips", style: "margin-top:12px" },
             [["home", "home"], ["work", "work"]].map(([k, l]) => saved[k]
                 ? h("button", { class: "chip", onClick: () => pick(saved[k]) }, icon(k === "home" ? "pin" : "box", 16), t(l) + " · " + saved[k].name)
@@ -37,8 +38,8 @@ export async function home() {
             h("button", { class: "chip", onClick: () => startTask("delivery") }, icon("box", 16), t("sendParcel"))),
         recents.length ? h("div", { class: "list", style: "margin-top:10px" }, recents.map(r =>
             h("button", { class: "item", onClick: () => pick(r) },
-                h("span", { class: "lead" }, icon("clock")), h("span", { class: "grow" }, h("b", null, r.name), h("small", null, r.region))))) : null,
-        h("p", { class: "muted small", id: "online", style: "margin:10px 4px 0" }));
+                h("span", { class: "lead" }, icon("clock")), h("span", { class: "grow" }, h("b", null, clean(r.name)), h("small", null, r.region))))) : null,
+        h("div", { style: "height:8px" }));
     const body = h("div", { class: "stage" },
         mapBox,
         h("div", { class: "stagetop" },
@@ -60,7 +61,7 @@ export async function home() {
     } else mapBox.classList.add("stagemap-off");
 
     announcements().then(box => sheet.querySelector("#active").before(box));
-    api("/drivers/nearby-count").then(({ total }) => { el.querySelector("#online").textContent = total === 0 ? t("noDriversOnline") : total === 1 ? t("oneDriverOnline") : t("driversOnline", { n: total }); }).catch(() => {});
+    api("/drivers/nearby-count").then(({ total }) => { el.querySelector("#online").textContent = total === 0 ? t("noDriversNear") : total === 1 ? t("oneDriverNear") : t("driversNear", { n: total }); }).catch(() => {});
     // Resume an unfinished ride.
     const rid = store.activeRide;
     if (rid) {
@@ -316,9 +317,7 @@ export function ride({ id }) {
         const from = coordsFromLabel(r.pickup), to = coordsFromLabel(r.dropoff);
         routeMap(box, { from, to }).then(c => {
             mapCtl = c;
-            let line = null;
-            if (from && to) api("/geo/route?fromLat=" + from.lat + "&fromLng=" + from.lng + "&toLat=" + to.lat + "&toLng=" + to.lng).then(rt => { line = rt.geometry; c.update({ from, to, route: line }); }).catch(() => {});
-            const tick = async () => { try { const { location } = await api("/rides/" + encodeURIComponent(id) + "/driver-location"); c.update({ from, to, driver: location, route: line }); } catch (e) { /* keep last position */ } };
+            const tick = async () => { try { const { location } = await api("/rides/" + encodeURIComponent(id) + "/driver-location"); c.update({ from, to, driver: location }); } catch (e) { /* keep last position */ } };
             tick(); locTimer = setInterval(tick, 8000);
         });
     };
@@ -366,17 +365,14 @@ export function ride({ id }) {
             if (store.maps) startMap(r, liveBox);
             const etaLine = h("p", { class: "muted", style: "margin:-2px 0 10px", id: "eta" });
             if (r.status === "DRIVER_ASSIGNED") startEta(r, etaLine);
-            const pinCard = r.pin && ["DRIVER_ASSIGNED", "DRIVER_ARRIVED"].includes(r.status) ? h("div", { class: "pincard" }, h("small", null, t("tripCode")), h("b", null, r.pin), h("small", null, t("tripCodeHelp"))) : null;
-            put(holder, liveBox, h("h1", { style: "margin-top:14px" }, head), etaLine, pinCard,
+            put(holder, h("h1", null, head), etaLine,
                 h("div", { class: "steps" }, [t("status_DRIVER_ASSIGNED"), t("status_DRIVER_ARRIVED"), t("status_STARTED")].map((s, i) => h("div", { class: i + 1 <= lvl ? "on" : "" }, s))),
                 h("div", { class: "list", style: "margin-bottom:16px" }, h("div", { class: "item", style: "cursor:default" }, avatar(r.driverName),
                     h("span", { class: "grow" }, h("b", null, r.driverName || t("driver")), h("small", null, r.assignedVehicle ? r.assignedVehicle.makeModel : "")), r.assignedVehicle ? plate(r.assignedVehicle.plate) : null)),
-                mapBtn, route, h("div", { style: "margin-top:18px" }, ticket(r.fare, [h("b", null, money(r.fare)), r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")])));
-            put(actions, h("div", { class: "qrow" },
-                h("button", { class: "qa", onClick: callOther }, icon("phone", 22), t("callShort")),
-                h("button", { class: "qa" + (unreadChat(r, "passenger") ? " unread" : ""), onClick: () => chatSheet(id, "passenger") }, icon("chat", 22), t("message")),
-                h("button", { class: "qa", onClick: () => shareTrip(r) }, icon("share", 22), t("shareShort")),
-                h("button", { class: "qa alert", onClick: () => sosSheet(r) }, icon("shield", 22), t("safety"))));
+                mapBtn, liveBox, route, h("div", { style: "margin-top:18px" }, ticket(r.fare, [h("b", null, money(r.fare)), r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")])));
+            put(actions, h("button", { class: "btn", onClick: callOther }, icon("phone"), t("callDriver")),
+                h("button", { class: "btn quiet", onClick: () => shareTrip(r) }, icon("share"), t("shareTrip")),
+                h("button", { class: "btn quiet", onClick: () => sosSheet(r) }, icon("shield"), t("safety")));
             if (r.status === "DRIVER_ASSIGNED" || r.status === "DRIVER_ARRIVED") put(actions, h("button", { class: "link", onClick: cancel }, t("cancelRide")));
         } else if (r.status === "COMPLETED") {
             store.setActiveRide(null);
@@ -437,7 +433,7 @@ export function ride({ id }) {
 
     const refresh = async () => {
         const { ride: r } = await api("/rides/" + encodeURIComponent(id));
-        const key = r.status + "|" + (r.driverId || "") + "|" + (r.rating || "") + "|" + (r.counters || []).map(c => c.driverId + c.price).join(",") + "|" + (r.chat || []).length;
+        const key = r.status + "|" + (r.driverId || "") + "|" + (r.rating || "") + "|" + (r.counters || []).map(c => c.driverId + c.price).join(",");
         if (key !== lastKey) { lastKey = key; draw(r); }
         const w = el.querySelector("#wait");
         if (w && Date.now() - startedAt > 180000) w.textContent = t("stillLooking");
@@ -457,15 +453,27 @@ export function ride({ id }) {
 }
 
 // --------------------------------------------------------------- trips
+const tripChip = r => {
+    const stale = r.status === "MATCHING" && Date.now() - new Date(r.createdAt) > 45 * 60 * 1000;
+    if (r.status === "COMPLETED") return h("span", { class: "chipst done" }, t("statusDone"));
+    if (r.status === "CANCELLED") return h("span", { class: "chipst mute" }, t("statusCancelled"));
+    if (stale) return h("span", { class: "chipst bad" }, t("statusExpired"));
+    return h("span", { class: "chipst" }, t("statusActive"));
+};
 export async function trips() {
     const body = h("div", null, skeleton(4));
     const el = screen({ title: t("trips"), body, tabs: riderTabs() });
+    const empty = () => h("div", { class: "emptycard" }, h("div", { class: "big" }, icon("car", 44)), h("h2", null, t("noTripsTitle")), h("p", null, t("noTripsHelp")),
+        h("button", { class: "btn go", onClick: () => go("/rider/home") }, t("bookFirst")));
     api("/rides/mine").then(({ rides }) => {
         const mine = rides.filter(r => r.passengerAccountId === store.account.id).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-        body.replaceChildren(mine.length ? h("div", { class: "list" }, mine.map(r => h("button", { class: "item", onClick: () => go("/rider/ride/" + r.id) },
-            h("span", { class: "lead" }, icon(r.taskType === "delivery" ? "box" : "car")),
-            h("span", { class: "grow" }, h("b", null, clean(r.dropoff)), h("small", null, (r.status === "MATCHING" && Date.now() - new Date(r.createdAt) > 45 * 60 * 1000 ? t("expired") : statusLabel(r.status)) + " · " + ago(r.createdAt))), h("b", null, money(r.fare)))))
-            : h("div", { class: "empty" }, h("b", null, t("noTrips")), t("noTripsSub")));
+        body.replaceChildren(mine.length ? h("div", { class: "list" }, mine.map(r => {
+            const live = ["REQUESTED", "MATCHING", "DRIVER_ASSIGNED", "DRIVER_ARRIVED", "PICKED_UP", "STARTED"].includes(r.status) && !(r.status === "MATCHING" && Date.now() - new Date(r.createdAt) > 45 * 60 * 1000);
+            return h("button", { class: "item", onClick: () => go("/rider/ride/" + r.id) },
+                h("span", { class: "lead" }, icon(r.taskType === "delivery" ? "box" : "car")),
+                h("span", { class: "grow" }, h("b", null, clean(r.dropoff)), h("small", null, tripChip(r), ago(r.createdAt))),
+                h("b", null, money(r.fare)));
+        })) : empty());
     }).catch(e => body.replaceChildren(h("div", { class: "empty" }, h("b", null, e.message), h("button", { class: "link", onClick: () => location.reload() }, t("retry")))));
     return { el };
 }

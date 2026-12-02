@@ -28,7 +28,14 @@ async function base(container, { center = GABORONE, zoom = 12, zoomControl = tru
         container.replaceChildren();
         const map = L.map(container, { zoomControl, attributionControl: true }).setView(center, zoom);
         L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(map);
-        setTimeout(() => map.invalidateSize(), 50);
+        // Phones lay the page out late: re-measure after layout settles and whenever the box changes size,
+        // otherwise the map shows grey strips where tiles never loaded.
+        [50, 300, 900].forEach(ms => setTimeout(() => { if (container.isConnected) map.invalidateSize(); }, ms));
+        if (window.ResizeObserver) {
+            const ro = new ResizeObserver(() => { if (container.isConnected) map.invalidateSize(); });
+            ro.observe(container);
+            map.on("unload", () => ro.disconnect());
+        }
         return { L, map };
     } catch (e) {
         container.textContent = "Map not available right now. You can continue without it.";

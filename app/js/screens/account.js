@@ -18,64 +18,14 @@ export async function account() {
     const el = screen({ title: t("account"), body, tabs: isAdmin ? null : isDriver ? driverTabs() : riderTabs(), back: isAdmin ? () => go("/admin") : null });
     const row = (ic, title, sub, fn) => h("button", { class: "item", onClick: fn }, h("span", { class: "lead" }, icon(ic)), h("span", { class: "grow" }, h("b", null, title), sub ? h("small", null, sub) : null));
 
-    body.append(h("h1", null, me.name), h("p", { class: "muted" }, "+267 " + showPhone(me.phone) + (isDriver ? " · " + t("driver") : "")),
+    const section = (title, ...rows) => { const kept = rows.filter(Boolean); return kept.length ? h("div", null, h("h3", { class: "grp" }, title), h("div", { class: "list" }, kept)) : null; };
+    const initials = (me.name || "?").split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase();
+    const kids = [
+        h("div", { class: "profile" }, h("span", { class: "avatar-lg", "aria-hidden": "true" }, initials),
+            h("div", { class: "grow" }, h("b", { class: "pname" }, me.name), h("small", null, "+267 " + showPhone(me.phone) + (isDriver ? " · " + t("driver") : isAdmin ? " · Admin" : "")))),
         h("div", { id: "stats", style: "margin:-4px 0 12px" }),
-        h("div", { class: "list" },
-            row("user", t("name"), me.name, () => {
-                const f = field("nm", t("name"), { value: me.name, maxlength: "60" });
-                const save = h("button", { class: "btn" }, t("save"));
-                const close = openSheet(h("h2", null, t("name")), f.el, save);
-                save.onclick = () => busy(save, async () => { try { const r = await api("/auth/profile", { method: "PATCH", body: { name: f.input.value } }); store.setAccount(r.account); close(); go("/account", true); setTimeout(() => location.reload(), 0); } catch (e) { toast(e.message, "error"); } });
-            }),
+        section(t("grpMoney"),
             isAdmin ? null : row("star", t("rewards"), "THB, streak, referrals", () => go("/rewards")),
-            isAdmin || isDriver ? null : row("car", t("driveWithUs"), t("driveWithUsSub"), () => go("/driver/apply")),
-            row("box", t("ecosystem"), t("ecosystemSub"), () => go("/ecosystem")),
-            row("alert", t("help"), t("helpSub"), () => {
-                const types = [["SAFETY", "Safety concern"], ["DRIVER_ISSUE", "Driver issue"], ["PASSENGER_ISSUE", "Passenger issue"], ["LOST_PROPERTY", "Lost item"], ["PAYMENT_DISPUTE", "Payment problem"], ["SUPPORT", "Something else"]];
-                let kind = "SUPPORT";
-                const sel = h("select", { id: "kind", style: "width:100%;min-height:54px;padding:0 14px;border-radius:14px;border:2px solid var(--line);background:var(--surface)" }, types.map(([v, l]) => h("option", { value: v }, l)));
-                sel.value = kind; sel.onchange = () => { kind = sel.value; };
-                const msg = h("textarea", { rows: "4", maxlength: "400", placeholder: t("helpPlaceholder"), style: "width:100%;border-radius:14px;border:2px solid var(--line);padding:12px 16px;background:var(--surface)" });
-                const send = h("button", { class: "btn" }, t("helpSend"));
-                const sup = h("div", { style: "display:grid;gap:12px" }); supportButtons("quiet").then(b => sup.append(...b));
-                const close = openSheet(h("h2", null, t("helpTitle")), sup, sel, msg, send);
-                send.onclick = () => busy(send, async () => {
-                    if (msg.value.trim().length < 5) return toast(t("required"), "error");
-                    try { await api("/incidents", { method: "POST", body: { type: kind, description: msg.value.trim() } }); toast(t("helpSent"), "ok"); close(); }
-                    catch (e) { toast(e.message, "error"); }
-                });
-            }),
-            row("share", t("invite"), me.referralCode ? t("referralCode").replace(" (optional)", "") + ": " + me.referralCode : t("inviteSub"), () => {
-                const link = location.origin + "/?ref=" + (me.referralCode || "");
-                window.open("https://wa.me/?text=" + encodeURIComponent("Join me on CabLink, rides across Botswana. Use my code " + (me.referralCode || "") + ": " + link), "_blank", "noopener");
-            }),
-            row("pin", t("mapsPref"), store.maps ? "On" : t("mapsPrefSub"), () => { store.setMaps(!store.maps); go("/account", true); location.reload(); }),
-            row("shield", t("changePin"), "", () => {
-                const a = field("p1", t("currentPin"), { type: "password", inputmode: "numeric", maxlength: "6" }), b = field("p2", t("newPin"), { type: "password", inputmode: "numeric", maxlength: "6" });
-                const save = h("button", { class: "btn" }, t("save"));
-                const close = openSheet(h("h2", null, t("changePin")), a.el, b.el, save);
-                save.onclick = () => busy(save, async () => {
-                    if (!/^\d{4,6}$/.test(b.input.value)) return toast(t("pinShort"), "error");
-                    try { await api("/auth/pin", { method: "PATCH", body: { currentPin: a.input.value, newPin: b.input.value } }); toast(t("saved"), "ok"); close(); } catch (e) { toast(e.message, "error"); }
-                });
-            }),
-            row("shield", "Delete my account", "", () => {
-                const a = field("dp", t("currentPin"), { type: "password", inputmode: "numeric", maxlength: "6" });
-                const del = h("button", { class: "btn" }, "Delete my account");
-                const close = openSheet(h("h2", null, "Delete my account"), h("p", { class: "muted small" }, "This removes your name, phone number and wallet and logs you out everywhere. Past trip records stay without your details. This cannot be undone."), a.el, del);
-                del.onclick = () => busy(del, async () => {
-                    try { await api("/auth/account", { method: "DELETE", body: { pin: a.input.value } }); close(); store.clear(); go("/welcome"); } catch (e) { toast(e.message, "error"); }
-                });
-            }),
-            isDriver ? row("phone", t("payoutNumber"), me.payoutNumber ? "+267 " + showPhone(me.payoutNumber) : t("payoutSub"), () => {
-                const f = field("po", t("payoutNumber"), { type: "tel", inputmode: "numeric", value: me.payoutNumber || "" });
-                const save = h("button", { class: "btn" }, t("save"));
-                const close = openSheet(h("h2", null, t("payoutNumber")), h("p", { class: "muted small" }, t("payoutSub")), f.el, save);
-                save.onclick = () => busy(save, async () => {
-                    try { const r = await api("/auth/profile", { method: "PATCH", body: { payoutNumber: f.input.value } }); store.setAccount(r.account); toast(t("saved"), "ok"); close(); location.reload(); }
-                    catch (e) { toast(e.message, "error"); }
-                });
-            }) : null,
             row("wallet", t("wallet"), me.walletAddress ? me.walletAddress.slice(0, 8) + "…" + me.walletAddress.slice(-4) : t("walletHint"), () => {
                 const f = field("w", t("walletHint"), { value: me.walletAddress || "", autocomplete: "off", spellcheck: "false" });
                 const save = h("button", { class: "btn" }, t("save"));
@@ -91,15 +41,73 @@ export async function account() {
                     } catch (e) { toast(e.message, "error"); }
                 });
             }),
+            isDriver ? row("phone", t("payoutNumber"), me.payoutNumber ? "+267 " + showPhone(me.payoutNumber) : t("payoutSub"), () => {
+                const f = field("po", t("payoutNumber"), { type: "tel", inputmode: "numeric", value: me.payoutNumber || "" });
+                const save = h("button", { class: "btn" }, t("save"));
+                const close = openSheet(h("h2", null, t("payoutNumber")), h("p", { class: "muted small" }, t("payoutSub")), f.el, save);
+                save.onclick = () => busy(save, async () => {
+                    try { const r = await api("/auth/profile", { method: "PATCH", body: { payoutNumber: f.input.value } }); store.setAccount(r.account); toast(t("saved"), "ok"); close(); location.reload(); }
+                    catch (e) { toast(e.message, "error"); }
+                });
+            }) : null,
+            row("share", t("invite"), me.referralCode ? t("referralCode").replace(" (optional)", "") + ": " + me.referralCode : t("inviteSub"), () => {
+                const link = location.origin + "/?ref=" + (me.referralCode || "");
+                window.open("https://wa.me/?text=" + encodeURIComponent("Join me on CabLink, rides across Botswana. Use my code " + (me.referralCode || "") + ": " + link), "_blank", "noopener");
+            })),
+        section(t("grpSafety"),
+            row("alert", t("help"), t("helpSub"), () => {
+                const types = [["SAFETY", "Safety concern"], ["DRIVER_ISSUE", "Driver issue"], ["PASSENGER_ISSUE", "Passenger issue"], ["LOST_PROPERTY", "Lost item"], ["PAYMENT_DISPUTE", "Payment problem"], ["SUPPORT", "Something else"]];
+                let kind = "SUPPORT";
+                const sel = h("select", { id: "kind", style: "width:100%;min-height:54px;padding:0 14px;border-radius:14px;border:2px solid var(--line);background:var(--surface)" }, types.map(([v, l]) => h("option", { value: v }, l)));
+                sel.value = kind; sel.onchange = () => { kind = sel.value; };
+                const msg = h("textarea", { rows: "4", maxlength: "400", placeholder: t("helpPlaceholder"), style: "width:100%;border-radius:14px;border:2px solid var(--line);padding:12px 16px;background:var(--surface)" });
+                const send = h("button", { class: "btn" }, t("helpSend"));
+                const sup = h("div", { style: "display:grid;gap:12px" }); supportButtons("quiet").then(b => sup.append(...b));
+                const close = openSheet(h("h2", null, t("helpTitle")), sup, sel, msg, send);
+                send.onclick = () => busy(send, async () => {
+                    if (msg.value.trim().length < 5) return toast(t("required"), "error");
+                    try { await api("/incidents", { method: "POST", body: { type: kind, description: msg.value.trim() } }); toast(t("helpSent"), "ok"); close(); }
+                    catch (e) { toast(e.message, "error"); }
+                });
+            }),
             row("phone", t("safetyContact"), store.contact ? store.contact.name : t("safetyContactSub"), () => {
                 const n = field("cn", t("contactName"), { value: (store.contact || {}).name || "", maxlength: "40" }), p = field("cp", t("contactPhone"), { type: "tel", inputmode: "numeric", value: (store.contact || {}).phone || "" });
                 const save = h("button", { class: "btn" }, t("save"));
                 const close = openSheet(h("h2", null, t("safetyContact")), h("p", { class: "muted small" }, t("safetyContactSub")), n.el, p.el, save);
                 save.onclick = () => { const ph = cleanPhone(p.input.value); if (!ph) return toast(t("badPhone"), "error"); store.setContact({ name: n.input.value.trim(), phone: ph }); toast(t("saved"), "ok"); close(); };
             })),
+        section(t("grpApp"),
+            row("pin", t("mapsPref"), store.maps ? "On" : t("mapsPrefSub"), () => { store.setMaps(!store.maps); go("/account", true); location.reload(); }),
+            row("box", t("ecosystem"), t("ecosystemSub"), () => go("/ecosystem"))),
+        section(t("grpAccount"),
+            row("user", t("name"), me.name, () => {
+                const f = field("nm", t("name"), { value: me.name, maxlength: "60" });
+                const save = h("button", { class: "btn" }, t("save"));
+                const close = openSheet(h("h2", null, t("name")), f.el, save);
+                save.onclick = () => busy(save, async () => { try { const r = await api("/auth/profile", { method: "PATCH", body: { name: f.input.value } }); store.setAccount(r.account); close(); go("/account", true); setTimeout(() => location.reload(), 0); } catch (e) { toast(e.message, "error"); } });
+            }),
+            row("shield", t("changePin"), "", () => {
+                const a = field("p1", t("currentPin"), { type: "password", inputmode: "numeric", maxlength: "6" }), b = field("p2", t("newPin"), { type: "password", inputmode: "numeric", maxlength: "6" });
+                const save = h("button", { class: "btn" }, t("save"));
+                const close = openSheet(h("h2", null, t("changePin")), a.el, b.el, save);
+                save.onclick = () => busy(save, async () => {
+                    if (!/^\d{4,6}$/.test(b.input.value)) return toast(t("pinShort"), "error");
+                    try { await api("/auth/pin", { method: "PATCH", body: { currentPin: a.input.value, newPin: b.input.value } }); toast(t("saved"), "ok"); close(); } catch (e) { toast(e.message, "error"); }
+                });
+            }),
+            isAdmin || isDriver ? null : row("car", t("driveWithUs"), t("driveWithUsSub"), () => go("/driver/apply")),
+            row("shield", "Delete my account", "", () => {
+                const a = field("dp", t("currentPin"), { type: "password", inputmode: "numeric", maxlength: "6" });
+                const del = h("button", { class: "btn" }, "Delete my account");
+                const close = openSheet(h("h2", null, "Delete my account"), h("p", { class: "muted small" }, "This removes your name, phone number and wallet and logs you out everywhere. Past trip records stay without your details. This cannot be undone."), a.el, del);
+                del.onclick = () => busy(del, async () => {
+                    try { await api("/auth/account", { method: "DELETE", body: { pin: a.input.value } }); close(); store.clear(); go("/welcome"); } catch (e) { toast(e.message, "error"); }
+                });
+            })),
         h("h3", null, t("language")), langSwitch(),
         installEvent ? h("button", { class: "btn quiet", style: "margin-top:20px", onClick: async () => { installEvent.prompt(); installEvent = null; } }, t("install")) : null,
-        h("button", { class: "btn ghost", style: "margin-top:28px", onClick: () => { store.clear(); go("/welcome"); } }, t("logout")));
+        h("button", { class: "btn ghost", style: "margin-top:28px", onClick: () => { store.clear(); go("/welcome"); } }, t("logout"))];
+    body.append(...kids.filter(Boolean));
     if (me.role === "PASSENGER") {
         api("/rides/mine").then(({ rides }) => {
             const done = rides.filter(r => r.passengerAccountId === me.id && r.status === "COMPLETED");
