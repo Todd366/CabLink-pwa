@@ -1,0 +1,25 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const path = require("path");
+const read = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+const rider = read("app/js/screens/rider.js");
+const driver = read("app/js/screens/driver.js");
+const css = read("app/css/app.css");
+
+test("rider live ride screen shows the trip code the driver must enter (both sides stay in step)", () => {
+  assert.ok(/pinRequired/.test(driver) && /askCode/.test(driver), "driver asks for the code");
+  assert.ok(/class: "pincard"/.test(rider) && /r\.pin\b/.test(rider), "rider screen must show the code");
+  assert.ok(/\.pincard\b/.test(css));
+});
+
+test("rider live ride screen has the trip chat and the quick action row", () => {
+  assert.ok(/import \{[^}]*\bchatSheet\b[^}]*\bunreadChat\b[^}]*\} from "\.\/common\.js"/.test(rider));
+  assert.ok(/chatSheet\(id, "passenger"\)/.test(rider));
+  assert.ok(/class: "qrow"/.test(rider) && /\.qrow\b/.test(css) && /\.qa\b/.test(css));
+  assert.ok(/\(r\.chat \|\| \[\]\)\.length/.test(rider), "screen redraws when a new message arrives");
+});
+
+test("rider live ride screen draws the route line on the map", () => {
+  assert.ok(/\/geo\/route\?fromLat=/.test(rider));
+});
