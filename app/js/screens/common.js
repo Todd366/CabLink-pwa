@@ -66,15 +66,29 @@ export const clean = v => String(v == null ? "" : v).replace(/\s*\(-?\d+\.\d+,\s
 export const bandOf = (fair, b = {}) => { const min = Math.max(b.minAbs || 10, Math.ceil(fair * (b.floor || 0.85))); return { min, max: Math.max(min, Math.floor(fair * (b.ceil || 1.3))) }; };
 export const stepFor = max => (max >= 150 ? 5 : 2);
 // A price control: big minus and plus buttons that stay inside [min, max].
-export function priceStepper({ value, min, max, onChange }) {
+export function priceStepper({ value, min, max, onChange, fair }) {
     let v = Math.min(max, Math.max(min, Math.round(value)));
     const step = stepFor(max);
     const out = h("b", { class: "stepval", "aria-live": "polite" }, money(v));
+    const cap = h("small", { class: "stepcap" });
+    const thumb = h("i", { class: "thumb" });
+    const pct = x => max > min ? Math.round(((x - min) / (max - min)) * 100) : 50;
+    const meter = h("div", { class: "band", "aria-hidden": "true" }, h("span", { class: "bar" }, thumb),
+        fair != null ? h("span", { class: "fairtick", style: "left:" + pct(fair) + "%" }) : null,
+        h("span", { class: "bl" }, money(min)), h("span", { class: "br" }, money(max)));
     const mk = (label, aria, d) => { const b = h("button", { class: "stepbtn", type: "button", "aria-label": aria }, label); b.onclick = () => { const nv = Math.min(max, Math.max(min, v + d * step)); if (nv !== v) { v = nv; out.textContent = money(v); onChange(v); } paint(); }; return b; };
-    const minus = mk("−", t("lowerPrice"), -1), plus = mk("+", t("raisePrice"), 1);
-    const paint = () => { minus.disabled = v <= min; plus.disabled = v >= max; };
+    const minus = mk("\u2212", t("lowerPrice"), -1), plus = mk("+", t("raisePrice"), 1);
+    const paint = () => {
+        minus.disabled = v <= min; plus.disabled = v >= max;
+        thumb.style.left = pct(v) + "%";
+        if (fair != null) {
+            const d = v - Math.round(fair);
+            cap.textContent = d === 0 ? t("atFair") : t(d < 0 ? "belowFair" : "aboveFair", { n: money(Math.abs(d)) });
+            cap.dataset.k = d === 0 ? "fair" : d < 0 ? "low" : "high";
+        }
+    };
     paint();
-    return h("div", { class: "stepper" }, minus, out, plus);
+    return h("div", { class: "stepcard" }, h("div", { class: "stepper" }, minus, h("div", { class: "stepmid" }, out, cap), plus), meter);
 }
 export const statusLabel = s => t("status_" + s);
 export const isActive = s => ["REQUESTED", "MATCHING", "DRIVER_ASSIGNED", "DRIVER_ARRIVED", "PICKED_UP", "STARTED"].includes(s);

@@ -26,20 +26,30 @@ export async function home() {
     const startTask = task => { draft.task = task; go("/rider/where/dest"); };
     const pick = place => { draft.task = "ride"; draft.dest = place; draft.km = place.km || null; go("/rider/trip"); };
     const saved = store.saved, recents = store.recents.slice(0, 3);
+    const tiles = [
+        ["home", "pin", t("home"), saved.home, () => pick(saved.home)],
+        ["work", "briefcase", t("work"), saved.work, () => pick(saved.work)]
+    ].filter(x => x[3]).map(([k, ic, label, place, fn]) => h("button", { class: "tile", onClick: fn }, h("span", { class: "tic" }, icon(ic, 20)), h("b", null, label), h("small", null, place.name)));
+    tiles.push(h("button", { class: "tile", onClick: () => startTask("delivery") }, h("span", { class: "tic alt" }, icon("box", 20)), h("b", null, t("quickParcel")), h("small", null, t("parcelShort"))));
+    const sugg = store.suggestion();
     const sheet = h("div", { class: "stagesheet" },
-        h("div", { class: "grab" }),
+        h("button", { class: "grab", "aria-label": "Expand or collapse", onClick: () => sheet.classList.toggle("min") }),
         h("div", { id: "active" }),
-        h("button", { class: "whereto", onClick: () => startTask("ride") }, icon("search", 24), h("span", { class: "grow" }, t("whereTo"))),
-        h("p", { class: "driverline", id: "online" }, t("loadingMap")),
-        h("div", { class: "chips", style: "margin-top:12px" },
-            [["home", "home"], ["work", "work"]].map(([k, l]) => saved[k]
-                ? h("button", { class: "chip", onClick: () => pick(saved[k]) }, icon(k === "home" ? "pin" : "box", 16), t(l) + " · " + saved[k].name)
-                : null),
-            h("button", { class: "chip", onClick: () => startTask("delivery") }, icon("box", 16), t("sendParcel"))),
-        recents.length ? h("div", { class: "list", style: "margin-top:10px" }, recents.map(r =>
+        h("button", { class: "whereto", onClick: () => startTask("ride") },
+            h("span", { class: "wpin" }, icon("search", 22)),
+            h("span", { class: "grow" }, h("b", null, t("whereTo")), h("small", null, t("whereToSub")))),
+        h("div", { class: "tiles" }, tiles),
+        recents.length ? h("div", { class: "list recents" }, recents.map(r =>
             h("button", { class: "item", onClick: () => pick(r) },
                 h("span", { class: "lead" }, icon("clock")), h("span", { class: "grow" }, h("b", null, clean(r.name)), h("small", null, r.region))))) : null,
-        h("div", { style: "height:8px" }));
+        sugg ? h("button", { class: "sugg", onClick: () => pick(sugg) },
+            h("span", { class: "sicon" }, icon("clock", 20)),
+            h("span", { class: "grow" }, h("b", null, t("sugT", { name: sugg.name })), h("small", null, t("sugS"))),
+            h("span", { class: "sgo" }, t("sugGo"))) : null,
+        h("div", { class: "strips" },
+            h("a", { class: "strip", href: "#/rewards", id: "thb" }, h("span", { class: "coin" }, "T"), h("span", { id: "thbtxt" }, t("thbNone"))),
+            h("a", { class: "strip fam", href: "#/ecosystem" }, icon("pin", 16), t("family"))),
+        h("div", { class: "livebar" }, h("span", { class: "live" }), h("span", { id: "online" }, t("loadingMap")), h("span", { class: "pilotmini" }, t("pilotTag"))));
     const body = h("div", { class: "stage" },
         mapBox,
         h("div", { class: "stagetop" },
@@ -61,6 +71,7 @@ export async function home() {
     } else mapBox.classList.add("stagemap-off");
 
     announcements().then(box => sheet.querySelector("#active").before(box));
+    api("/rewards/mine").then(d => { const n = Number(d.confirmed || 0) + Number(d.pending || 0) + Number(d.testMode || 0); if (n > 0) el.querySelector("#thbtxt").textContent = t("thbLine", { n: n.toFixed(2).replace(/\.?0+$/, "") }) + (d.testMode ? " · " + t("thbTest") : ""); }).catch(() => {});
     api("/drivers/nearby-count").then(({ total }) => { el.querySelector("#online").textContent = total === 0 ? t("noDriversNear") : total === 1 ? t("oneDriverNear") : t("driversNear", { n: total }); }).catch(() => {});
     // Resume an unfinished ride.
     const rid = store.activeRide;
@@ -235,15 +246,9 @@ export function trip() {
         }
         put(sheet, h("p", { class: "muted small", style: "margin:10px 2px 0" },
             km + " " + t("km") + (route && route.durationMin ? " · " + route.durationMin + " " + t("minutes") : "") + " · " + (route && route.source === "osrm" ? t("roadDistance") : t("approxDistance"))));
-        if (draft.task === "ride") {
-            const rows = draft.stops.map((st, i) => h("div", { style: "display:flex;gap:8px;margin-top:8px" },
-                h("input", { value: st, maxlength: "60", placeholder: "Stop " + (i + 1) + " (place or landmark)", "aria-label": "Stop " + (i + 1), style: "flex:1;min-height:50px;border-radius:14px;border:2px solid var(--line);padding:0 14px;background:var(--surface)", onInput: e => { draft.stops[i] = e.target.value; } }),
-                h("button", { class: "icon-btn", "aria-label": "Remove stop", onClick: () => { draft.stops.splice(i, 1); draft.offer = null; paint(); } }, icon("x", 18))));
-            put(sheet, h("div", { style: "margin-top:6px" }, rows, draft.stops.length < 2 ? h("button", { class: "link", onClick: () => { draft.stops.push(""); draft.offer = null; paint(); } }, "+ Add a stop (P5 each)") : null));
-        }
         const fare = fareFor(draft.task === "delivery" ? "delivery" : draft.vehicle);
         if (draft.task === "ride") {
-            put(sheet, h("h3", null, t("rideType")), h("div", { class: "opts" },
+            put(sheet, h("h3", null, t("rideType")), h("div", { class: "opts cars" },
                 [["standard", "standardSub"], ["premium", "premiumSub"], ["xl", "xlSub"]].map(([v, sub]) =>
                     h("button", { class: "opt", "aria-pressed": draft.vehicle === v ? "true" : "false", onClick: () => { draft.vehicle = v; draft.offer = null; paint(); } },
                         icon("car"), h("span", { class: "grow" }, h("b", null, t(v)), h("small", null, t(sub))), h("b", null, money(fareFor(v)))))));
@@ -254,7 +259,13 @@ export function trip() {
         const offer = canOffer ? Math.min(bd.max, Math.max(bd.min, draft.offer == null ? fare : draft.offer)) : fare;
         if (canOffer) {
             const hint = h("p", { class: "muted small", style: "margin:8px 2px 0" }, t("fairPrice") + " " + money(fare) + " · " + t("offerRange", { min: money(bd.min), max: money(bd.max) }));
-            put(sheet, h("h3", null, t("yourOffer")), priceStepper({ value: offer, min: bd.min, max: bd.max, onChange: v => { draft.offer = v; const b = el.querySelector("#reqbtn"); if (b) b.textContent = t("requestRide") + " · " + money(v); } }), hint);
+            put(sheet, h("h3", null, t("yourOffer")), priceStepper({ value: offer, min: bd.min, max: bd.max, fair: fare, onChange: v => { draft.offer = v; const b = el.querySelector("#reqbtn"); if (b) b.textContent = t("requestRide") + " · " + money(v); } }), hint);
+        }
+        if (draft.task === "ride") {
+            const rows = draft.stops.map((st, i) => h("div", { style: "display:flex;gap:8px;margin-top:8px" },
+                h("input", { value: st, maxlength: "60", placeholder: "Stop " + (i + 1) + " (place or landmark)", "aria-label": "Stop " + (i + 1), style: "flex:1;min-height:50px;border-radius:14px;border:2px solid var(--line);padding:0 14px;background:var(--surface)", onInput: e => { draft.stops[i] = e.target.value; } }),
+                h("button", { class: "icon-btn", "aria-label": "Remove stop", onClick: () => { draft.stops.splice(i, 1); draft.offer = null; paint(); } }, icon("x", 18))));
+            put(sheet, h("div", { style: "margin-top:6px" }, rows, draft.stops.length < 2 ? h("button", { class: "link", onClick: () => { draft.stops.push(""); draft.offer = null; paint(); } }, "+ Add a stop (P5 each)") : null));
         }
         put(sheet, h("div", { class: "chips", style: "margin-top:12px" }, [["home", "home"], ["work", "work"]].map(([k, l]) => {
             const b = h("button", { class: "chip", style: "min-height:40px;font-size:14px" }, t("saveAs", { label: t(l) }));

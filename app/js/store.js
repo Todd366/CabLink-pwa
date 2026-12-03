@@ -41,7 +41,23 @@ export const store = {
     setRef(v) { v ? ls.set("cl.ref", v) : ls.del("cl.ref"); },
     setIntent(v) { ls.set("cl.intent", v); },
     setAsPassenger(v) { v ? ls.set("cl.asPassenger", "1") : ls.del("cl.asPassenger"); },
+    get usage() { return json("cl.usage", []); },
+    // On-device memory of where this rider goes and when. Never leaves the phone.
+    logTrip(place, now = new Date()) {
+        if (!place || !place.name) return;
+        const u = this.usage; u.push({ n: place.name, r: place.region || "", h: now.getHours(), d: now.getDay() });
+        ls.set("cl.usage", JSON.stringify(u.slice(-60)));
+    },
+    // A place the rider has gone to at least twice around this hour (within 2h). Otherwise nothing.
+    suggestion(now = new Date()) {
+        const near = h => Math.min(Math.abs(h - now.getHours()), 24 - Math.abs(h - now.getHours())) <= 2;
+        const c = {};
+        for (const x of this.usage) if (near(x.h)) { const k = x.n; c[k] = c[k] || { name: x.n, region: x.r, n: 0 }; c[k].n++; }
+        const best = Object.values(c).sort((a, b) => b.n - a.n)[0];
+        return best && best.n >= 2 ? best : null;
+    },
     addRecent(place) {
+        this.logTrip(place);
         const list = this.recents.filter(p => p.name !== place.name);
         list.unshift({ name: place.name, region: place.region || "", lat: place.lat ?? null, lng: place.lng ?? null, km: place.km ?? null });
         ls.set("cl.recents", JSON.stringify(list.slice(0, 5)));

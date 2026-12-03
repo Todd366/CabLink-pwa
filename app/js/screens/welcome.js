@@ -14,16 +14,25 @@ export function langSwitch() {
 
 export function welcome() {
     const choose = intent => { store.setIntent(intent); go("/auth/login"); };
-    const el = h("div", { class: "screen" },
-        h("div", { class: "panel" },
-            h("div", { style: "display:flex;justify-content:space-between;align-items:center" }, logo(36), langSwitch()),
-            h("h1", null, t("welcomeTitle")), h("p", null, t("welcomeSub")), h("div", { class: "roadline" })),
-        h("main", { class: "page" }, h("ul", { class: "trust" },
-            [["shield", "Drivers are approved by CabLink"], ["wallet", "Pay cash or mobile money"], ["pin", "Works for villages, towns and cities"], ["phone", "Light on data, works on weak signal"]]
-                .map(([ic, tx]) => h("li", null, h("span", { class: "lead" }, icon(ic)), tx)))),
+    const value = [["tag", "vOfferT", "vOfferS"], ["shield", "vTrustT", "vTrustS"], ["phone", "vLightT", "vLightS"]];
+    const el = h("div", { class: "screen welcome2" },
+        h("div", { class: "panel hero" },
+            h("div", { class: "herotop" }, logo(36), langSwitch()),
+            h("span", { class: "pilot" }, h("i"), t("pilotTag")),
+            h("h1", null, t("welcomeTitle")), h("p", null, t("welcomeSub")),
+            h("div", { class: "deal", "aria-label": t("exampleTag") },
+                h("span", { class: "dealtag" }, t("exampleTag")),
+                h("div", { class: "dealrow" },
+                    h("div", null, h("small", null, t("exOffer")), h("b", null, "P45")),
+                    h("span", { class: "dealarrow" }),
+                    h("div", null, h("small", null, t("exCounter")), h("b", null, "P52")),
+                    h("span", { class: "dealarrow" }),
+                    h("div", { class: "ok" }, h("small", null, t("exAgree")), h("b", null, "P48"))))),
+        h("main", { class: "page" }, h("ul", { class: "values" },
+            value.map(([ic, a, b]) => h("li", null, h("span", { class: "lead" }, icon(ic)), h("div", null, h("b", null, t(a)), h("small", null, t(b))))))),
         h("div", { class: "actions" },
             h("button", { class: "btn go", onClick: () => choose("rider") }, t("getRide")),
             h("button", { class: "btn ghost", onClick: () => choose("driver") }, t("driveWith")),
-            h("a", { class: "link small", style: "text-align:center", href: "/legal.html", target: "_blank", rel: "noopener" }, t("terms")), h("p", { class: "muted small", style: "text-align:center;margin:10px 0 0" }, "A BSTM Ecosystem app")));
+            h("p", { class: "muted small foot" }, h("a", { href: "/legal.html", target: "_blank", rel: "noopener" }, t("terms")), " · A BSTM Ecosystem app")));
     return { el };
 }
