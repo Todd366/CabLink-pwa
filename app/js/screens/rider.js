@@ -484,13 +484,19 @@ export async function trips() {
         h("button", { class: "btn go", onClick: () => go("/rider/home") }, t("bookFirst")));
     api("/rides/mine").then(({ rides }) => {
         const mine = rides.filter(r => r.passengerAccountId === store.account.id).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-        body.replaceChildren(mine.length ? h("div", { class: "list" }, mine.map(r => {
-            const live = ["REQUESTED", "MATCHING", "DRIVER_ASSIGNED", "DRIVER_ARRIVED", "PICKED_UP", "STARTED"].includes(r.status) && !(r.status === "MATCHING" && Date.now() - new Date(r.createdAt) > 45 * 60 * 1000);
-            return h("button", { class: "item", onClick: () => go("/rider/ride/" + r.id) },
-                h("span", { class: "lead" }, icon(r.taskType === "delivery" ? "box" : "car")),
-                h("span", { class: "grow" }, h("b", null, clean(r.dropoff)), h("small", null, tripChip(r), ago(r.createdAt))),
-                h("b", null, money(r.fare)));
-        })) : empty());
+        const isLive = r => isActive(r.status) && !(r.status === "MATCHING" && Date.now() - new Date(r.createdAt) > 45 * 60 * 1000);
+        const card = r => h("button", { class: "tripcard" + (isLive(r) ? " live" : ""), onClick: () => go("/rider/ride/" + r.id) },
+            h("span", { class: "lead" }, icon(r.taskType === "delivery" ? "box" : "car")),
+            h("span", { class: "grow" }, h("b", null, clean(r.pickup) + " \u2192 " + clean(r.dropoff)), h("small", null, tripChip(r), ago(r.createdAt))),
+            h("b", { class: "tfare" }, money(r.fare)));
+        if (!mine.length) { body.replaceChildren(empty()); return; }
+        const done = mine.filter(r => r.status === "COMPLETED");
+        const spent = done.reduce((n, r) => n + Number(r.fare || 0), 0);
+        const live = mine.filter(isLive), past = mine.filter(r => !isLive(r));
+        body.replaceChildren(
+            done.length ? h("div", { class: "tripstats" }, h("div", null, h("b", null, String(done.length)), h("small", null, t("tripsTaken"))), h("div", null, h("b", null, money(spent)), h("small", null, t("tripsSpent")))) : null,
+            live.length ? h("h3", { class: "tsec" }, t("inProgress")) : null, ...live.map(card),
+            past.length ? h("h3", { class: "tsec" }, t("history")) : null, ...past.map(card));
     }).catch(e => body.replaceChildren(h("div", { class: "empty" }, h("b", null, e.message), h("button", { class: "link", onClick: () => location.reload() }, t("retry")))));
     return { el };
 }

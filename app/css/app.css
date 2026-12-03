@@ -335,3 +335,14 @@ button.grab::after { content: ""; position: absolute; left: 2px; right: 2px; top
 .drvcard { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 10px 0 12px; background: var(--surface); border-radius: 20px; box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); }
 .drvcard .grow { min-width: 0; } .drvcard b { display: block; font-size: 17px; } .drvcard small { display: block; color: var(--muted); font-size: 13.5px; }
 .rhead + .muted { margin-top: 0; }
+
+.tripstats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 6px; }
+.tripstats > div { background: var(--surface); border-radius: 18px; padding: 14px 16px; box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); }
+.tripstats b { display: block; font-size: 26px; letter-spacing: -.02em; } .tripstats small { color: var(--muted); font-weight: 600; font-size: 13px; }
+.tsec { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; margin: 18px 2px 8px; }
+.tripcard { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px; border: 0; text-align: left; cursor: pointer; background: var(--surface); border-radius: 18px; box-shadow: var(--shadow-1); }
+.tripcard:active { transform: scale(.985); } .tripcard.live { box-shadow: 0 0 0 2px var(--teal), var(--shadow-1); }
+.tripcard .lead { width: 40px; height: 40px; border-radius: 13px; background: var(--flag-soft); color: var(--flag); display: grid; place-items: center; flex: none; }
+.tripcard .grow { flex: 1; min-width: 0; } .tripcard .grow b { display: block; font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tripcard .grow small { display: block; margin-top: 3px; color: var(--muted); font-size: 13px; }
+.tripcard .tfare { font-size: 17px; font-variant-numeric: tabular-nums; }

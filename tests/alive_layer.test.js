@@ -45,7 +45,7 @@ test("the on-device log is capped so storage cannot grow forever", async () => {
 
 test("the offer meter shows where the offer sits against the fair price", () => {
   const src = require("fs").readFileSync(path.join(__dirname, "..", "app/js/screens/common.js"), "utf8");
-  assert.ok(/fairtick/.test(src) && /belowFair/.test(src) && /aboveFair/.test(src) && /atFair/.test(src));
+  assert.ok(/fairtick/.test(src) && /offerBelow/.test(src) && /offerAbove/.test(src) && /atFair/.test(src));
 });
 
 test("map tint is CSS only (no new tile host, no extra data)", () => {

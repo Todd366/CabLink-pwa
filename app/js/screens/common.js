@@ -83,7 +83,7 @@ export function priceStepper({ value, min, max, onChange, fair }) {
         thumb.style.left = pct(v) + "%";
         if (fair != null) {
             const d = v - Math.round(fair);
-            cap.textContent = d === 0 ? t("atFair") : t(d < 0 ? "belowFair" : "aboveFair", { n: money(Math.abs(d)) });
+            cap.textContent = d === 0 ? t("atFair") : t(d < 0 ? "offerBelow" : "offerAbove", { n: money(Math.abs(d)) });
             cap.dataset.k = d === 0 ? "fair" : d < 0 ? "low" : "high";
         }
     };
