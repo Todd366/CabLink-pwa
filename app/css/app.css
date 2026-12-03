@@ -86,11 +86,11 @@ p { margin: 0 0 12px; }
 .status { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: var(--r-md); background: var(--flag-soft); color: var(--flag); font-weight: 700; }
 .pulse { width: 14px; height: 14px; border-radius: 50%; background: var(--flag); box-shadow: 0 0 0 0 var(--flag); animation: ping 1.6s infinite; flex: none; }
 @keyframes ping { 70% { box-shadow: 0 0 0 14px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
-.steps { display: grid; gap: 0; margin: 8px 0 16px; }
-.steps div { display: flex; gap: 12px; align-items: center; padding: 8px 0; color: var(--muted); font-weight: 600; }
-.steps div::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--line); flex: none; }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 14px; }
+.steps div { display: block; padding: 0; color: var(--muted); font-weight: 700; font-size: 12.5px; line-height: 1.25; }
+.steps div::before { content: ""; display: block; height: 6px; border-radius: 4px; background: var(--line); margin-bottom: 6px; transition: background .3s; }
 .steps div.on { color: var(--ink); }
-.steps div.on::before { background: var(--flag); border-color: var(--flag); }
+.steps div.on::before { background: var(--flag); }
 .stars { display: flex; gap: 6px; justify-content: center; margin: 12px 0; }
 .stars button { background: none; border: 0; color: var(--line); padding: 4px; cursor: pointer; }
 .stars svg { width: 44px; height: 44px; fill: currentColor; }
@@ -331,3 +331,7 @@ button.grab::after { content: ""; position: absolute; left: 2px; right: 2px; top
 .tripsheet .route small { font-size: 12px; }
 .tripsheet .route b { font-size: 16px; }
 .tripsheet h3 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; margin: 22px 2px 8px; margin-top: 16px; }
+.rhead { font-size: 26px; margin: 14px 0 2px; letter-spacing: -.02em; }
+.drvcard { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 10px 0 12px; background: var(--surface); border-radius: 20px; box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); }
+.drvcard .grow { min-width: 0; } .drvcard b { display: block; font-size: 17px; } .drvcard small { display: block; color: var(--muted); font-size: 13.5px; }
+.rhead + .muted { margin-top: 0; }

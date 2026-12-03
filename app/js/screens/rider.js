@@ -355,10 +355,6 @@ export function ride({ id }) {
             if (r.taskType !== "delivery" && fair) {
                 const bd = bandOf(fair);
                 let tm = null;
-                put(holder, h("h3", null, t("yourOffer")), priceStepper({ value: r.fare, min: bd.min, max: bd.max, onChange: v => {
-                    clearTimeout(tm);
-                    tm = setTimeout(async () => { try { await api("/rides/" + encodeURIComponent(id) + "/offer", { method: "PATCH", body: { price: v } }); toast(t("offerUpdated"), "ok"); } catch (e) { toast(e.message, "error"); } }, 700);
-                } }), h("p", { class: "muted small", style: "margin:8px 2px 0" }, t("fairPrice") + " " + money(fair) + " · " + (r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")) + ". " + t("waitingCounters")));
                 const cs = r.counters || [];
                 if (cs.length) put(holder, h("h3", null, t("counterOffers")), cs.map(c => {
                     const yes = h("button", { class: "btn go" }, t("acceptPrice") + " · " + money(c.price));
@@ -367,6 +363,10 @@ export function ride({ id }) {
                     no.onclick = () => busy(no, async () => { try { await api("/rides/" + encodeURIComponent(id) + "/counter/" + encodeURIComponent(c.driverId) + "/decline", { method: "POST", body: {} }); refresh(); } catch (e) { toast(e.message, "error"); } });
                     return h("div", { class: "counter" }, avatar(c.driverName), h("span", { class: "grow" }, h("b", null, c.driverName || t("driver")), h("small", null, c.vehicle ? [c.vehicle.makeModel, c.vehicle.plate].filter(Boolean).join(" · ") : "")), h("div", { style: "display:grid;gap:2px;justify-items:end" }, yes, no));
                 }));
+                put(holder, h("h3", null, t("yourOffer")), priceStepper({ value: r.fare, min: bd.min, max: bd.max, fair, onChange: v => {
+                    clearTimeout(tm);
+                    tm = setTimeout(async () => { try { await api("/rides/" + encodeURIComponent(id) + "/offer", { method: "PATCH", body: { price: v } }); toast(t("offerUpdated"), "ok"); } catch (e) { toast(e.message, "error"); } }, 700);
+                } }), h("p", { class: "muted small", style: "margin:8px 2px 0" }, t("fairPrice") + " " + money(fair) + " · " + (r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")) + ". " + t("waitingCounters")));
             } else put(holder, h("div", { style: "margin-top:18px" }, ticket(r.fare, [h("b", null, money(r.fare)), r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")])));
             put(actions, h("button", { class: "btn danger", onClick: cancel }, t("cancelRide")));
         } else if (["DRIVER_ASSIGNED", "DRIVER_ARRIVED", "PICKED_UP", "STARTED"].includes(r.status)) {
@@ -379,10 +379,11 @@ export function ride({ id }) {
             const etaLine = h("p", { class: "muted", style: "margin:-2px 0 10px", id: "eta" });
             if (r.status === "DRIVER_ASSIGNED") startEta(r, etaLine);
             const pinCard = r.pin && ["DRIVER_ASSIGNED", "DRIVER_ARRIVED"].includes(r.status) ? h("div", { class: "pincard" }, h("small", null, t("tripCode")), h("b", null, r.pin), h("small", null, t("tripCodeHelp"))) : null;
-            put(holder, liveBox, h("h1", { style: "margin-top:14px" }, head), etaLine, pinCard,
+            const drv = h("div", { class: "drvcard" }, avatar(r.driverName),
+                h("span", { class: "grow" }, h("b", null, r.driverName || t("driver")), h("small", null, r.assignedVehicle ? r.assignedVehicle.makeModel : "")),
+                r.assignedVehicle ? plate(r.assignedVehicle.plate) : null);
+            put(holder, liveBox, h("h1", { class: "rhead" }, head), etaLine, drv, pinCard,
                 h("div", { class: "steps" }, [t("status_DRIVER_ASSIGNED"), t("status_DRIVER_ARRIVED"), t("status_STARTED")].map((s, i) => h("div", { class: i + 1 <= lvl ? "on" : "" }, s))),
-                h("div", { class: "list", style: "margin-bottom:16px" }, h("div", { class: "item", style: "cursor:default" }, avatar(r.driverName),
-                    h("span", { class: "grow" }, h("b", null, r.driverName || t("driver")), h("small", null, r.assignedVehicle ? r.assignedVehicle.makeModel : "")), r.assignedVehicle ? plate(r.assignedVehicle.plate) : null)),
                 mapBtn, route, h("div", { style: "margin-top:18px" }, ticket(r.fare, [h("b", null, money(r.fare)), r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")])));
             put(actions, h("div", { class: "qrow" },
                 h("button", { class: "qa", onClick: callOther }, icon("phone", 22), t("callShort")),
