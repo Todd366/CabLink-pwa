@@ -256,7 +256,8 @@ export function trip() {
         // Negotiation: the rider names a price inside the fair band; drivers accept or counter.
         const canOffer = draft.task === "ride" && route && route.offerBand;
         const bd = canOffer ? bandOf(fare, route.offerBand) : null;
-        const offer = canOffer ? Math.min(bd.max, Math.max(bd.min, draft.offer == null ? fare : draft.offer)) : fare;
+        const usual = canOffer ? store.habitRatio() : null;
+        const offer = canOffer ? Math.min(bd.max, Math.max(bd.min, draft.offer == null ? (usual ? Math.round(fare * usual) : fare) : draft.offer)) : fare;
         if (canOffer) {
             const hint = h("p", { class: "muted small", style: "margin:8px 2px 0" }, t("fairPrice") + " " + money(fare) + " · " + t("offerRange", { min: money(bd.min), max: money(bd.max) }));
             put(sheet, h("h3", null, t("yourOffer")), priceStepper({ value: offer, min: bd.min, max: bd.max, fair: fare, onChange: v => { draft.offer = v; const b = el.querySelector("#reqbtn"); if (b) b.textContent = t("requestRide") + " · " + money(v); } }), hint);
@@ -287,6 +288,7 @@ export function trip() {
                 const { ride } = await api("/rides", { method: "POST", body: {
                     pickup: tag(draft.pickup), dropoff: tag(draft.dest), pickupPoint: A(), dropoffPoint: B(), vehicle: draft.vehicle, distanceKm: km, stops: draft.stops.filter(x => x && x.trim()),
                     notes: draft.notes, paymentMethod: draft.pay, offer: canOffer ? (draft.offer == null ? offer : draft.offer) : undefined, taskType: draft.task === "delivery" ? "delivery" : undefined } });
+                if (canOffer) store.noteOffer(draft.offer == null ? offer : draft.offer, fare);
                 store.setActiveRide(ride.id); resetDraft(); enablePush(); go("/rider/ride/" + ride.id, true);
             } catch (e) {
                 if (e.status === 409 && e.data && e.data.rideId) { store.setActiveRide(e.data.rideId); toast(e.message, "info"); return go("/rider/ride/" + e.data.rideId, true); }

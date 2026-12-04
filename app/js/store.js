@@ -41,6 +41,19 @@ export const store = {
     setRef(v) { v ? ls.set("cl.ref", v) : ls.del("cl.ref"); },
     setIntent(v) { ls.set("cl.intent", v); },
     setAsPassenger(v) { v ? ls.set("cl.asPassenger", "1") : ls.del("cl.asPassenger"); },
+    get offerRatios() { return json("cl.offers", []); },
+    // Remembers what share of the fair price this rider tends to offer (on this phone only).
+    noteOffer(offer, fair) {
+        const o = Number(offer), f = Number(fair);
+        if (!(o > 0) || !(f > 0)) return;
+        const r = this.offerRatios; r.push(+(o / f).toFixed(3));
+        ls.set("cl.offers", JSON.stringify(r.slice(-8)));
+    },
+    // The rider's usual offer as a share of the fair price: the middle of their last offers, only after three of them.
+    habitRatio() {
+        const r = this.offerRatios.slice().sort((a, b) => a - b);
+        return r.length >= 3 ? r[Math.floor(r.length / 2)] : null;
+    },
     get usage() { return json("cl.usage", []); },
     // On-device memory of where this rider goes and when. Never leaves the phone.
     logTrip(place, now = new Date()) {

@@ -66,3 +66,26 @@ test("app.css defines every selector once (no layered overrides, no new generati
   }
   assert.deepEqual(dups, []);
 });
+
+test("starting offer follows the rider's own habit, but only after three offers", async () => {
+  const s = await freshStore();
+  assert.equal(s.habitRatio(), null);
+  s.noteOffer(44, 48); s.noteOffer(43, 48);
+  assert.equal(s.habitRatio(), null);
+  s.noteOffer(45, 48);
+  const r = s.habitRatio();
+  assert.ok(r > 0.89 && r < 0.94, "middle of 0.917, 0.896, 0.9375 is about 0.917, got " + r);
+});
+
+test("offer memory ignores nonsense and stays small", async () => {
+  const s = await freshStore();
+  s.noteOffer(0, 48); s.noteOffer(40, 0); s.noteOffer("x", 48);
+  assert.equal(s.offerRatios.length, 0);
+  for (let i = 0; i < 30; i++) s.noteOffer(40 + (i % 5), 48);
+  assert.ok(s.offerRatios.length <= 8);
+});
+
+test("the trip screen uses the habit as a starting point and records each request", () => {
+  const src = require("fs").readFileSync(path.join(__dirname, "..", "app/js/screens/rider.js"), "utf8");
+  assert.ok(/store\.habitRatio\(\)/.test(src) && /store\.noteOffer\(/.test(src));
+});
