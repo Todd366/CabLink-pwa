@@ -9,6 +9,7 @@ import { routeMap } from "../map.js";
 import { prime, ping, keepAwake, release } from "../alerts.js";
 import { coordsFromLabel } from "../places.js";
 import { announcements, put, ticket, routeBlock, isActive, sosSheet, openSheet, clean, priceStepper, chatSheet, unreadChat } from "./common.js";
+import { keptTotal, bestWindow } from "../insights.js";
 
 const coordsIn = text => { const m = /\((-?\d+\.\d+),(-?\d+\.\d+)\)/.exec(text || ""); return m ? m[1] + "," + m[2] : null; };
 const navUrl = place => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(coordsIn(place) || place + ", Botswana");
@@ -249,7 +250,13 @@ export async function earnings() {
         const done = completedBy(rides, me).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
         const now = Date.now(), week = done.filter(r => now - new Date(r.createdAt) < 7 * 864e5), todayKey = dayKey(new Date().toISOString()), today = done.filter(r => dayKey(r.createdAt) === todayKey);
         const rated = done.filter(r => Number(r.rating) > 0), avg = rated.length ? (rated.reduce((a, r) => a + Number(r.rating), 0) / rated.length).toFixed(1) : null;
-        body.replaceChildren(avg ? h("p", { class: "muted", style: "margin:0 0 6px" }, "★ " + avg + " · " + rated.length + " " + t("ratings")) : "", h("div", { class: "big-stat" },
+        const kt = keptTotal(done), bw = bestWindow(done);
+        const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], hh = n => String(n).padStart(2, "0") + ":00";
+        const insight = kt.sum > 0 ? h("div", { class: "keptcard" },
+            h("small", null, t("youKept")), h("b", null, money(kt.sum)),
+            h("span", null, t("keptSub", { fares: money(sum(done.filter(r => Number(r.driverEarns) > 0))) })),
+            bw ? h("p", null, h("b", null, t("bestTime") + ": "), days[bw.day] + " " + hh(bw.from) + "\u2013" + hh(bw.to) + " \u00b7 " + t("bestSub", { n: bw.n, kept: money(bw.total) })) : null) : null;
+        body.replaceChildren(insight, avg ? h("p", { class: "muted", style: "margin:0 0 6px" }, "★ " + avg + " · " + rated.length + " " + t("ratings")) : "", h("h3", { class: "tsec" }, t("faresCollected")), h("div", { class: "big-stat" },
             h("div", null, h("b", null, money(sum(today))), h("small", { class: "muted" }, t("today"))), h("div", null, h("b", null, money(sum(week))), h("small", { class: "muted" }, t("thisWeek"))),
             h("div", null, h("b", null, money(sum(done))), h("small", { class: "muted" }, t("allTime"))), h("div", null, h("b", null, String(done.length)), h("small", { class: "muted" }, t("tripsDone")))),
             done.length ? h("div", { class: "list" }, done.slice(0, 30).map(r => h("div", { class: "item" }, h("span", { class: "grow" }, h("b", null, clean(r.dropoff)), h("small", null, ago(r.createdAt))), h("b", null, money(r.fare)))))
