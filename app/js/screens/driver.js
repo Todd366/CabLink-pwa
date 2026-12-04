@@ -217,8 +217,10 @@ export function job({ id }) {
         const mapBtn = h("button", { class: "link", style: "margin-bottom:8px" }, store.maps ? t("hideMap") : t("showMap"));
         mapBtn.onclick = () => { if (liveBox.hidden) { liveBox.hidden = false; store.setMaps(true); mapBtn.textContent = t("hideMap"); if (!mapCtl) startMap(r, liveBox); } else { liveBox.hidden = true; mapBtn.textContent = t("showMap"); } };
         if (store.maps) startMap(r, liveBox);
-        put(holder, h("div", { class: "status", style: "margin-bottom:14px" }, h("span", { class: "pulse" }), t("status_" + r.status)),
-            mapBtn, liveBox, routeBlock(r.pickup, r.dropoff, null, null, r.stops), r.notes ? h("p", { class: "muted", style: "margin-top:12px" }, "“" + r.notes + "”") : null,
+        const headKey = { DRIVER_ASSIGNED: "jobGoPickup", DRIVER_ARRIVED: "jobWait", PICKED_UP: "jobDrive", STARTED: "jobDrive" }[r.status] || "status_" + r.status;
+        put(holder, h("h1", { class: "rhead" }, t(headKey)),
+            h("p", { class: "muted", style: "margin:0 0 10px;font-weight:700" }, (r.passengerName ? r.passengerName + " \u00b7 " : "") + t("earnsYou") + " " + money(r.driverEarns != null ? r.driverEarns : r.fare)),
+            liveBox, mapBtn, routeBlock(r.pickup, r.dropoff, null, null, r.stops), r.notes ? h("p", { class: "muted", style: "margin-top:12px" }, "“" + r.notes + "”") : null,
             h("div", { style: "margin-top:16px" }, ticket(r.fare, [h("b", null, r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")), r.distanceKm + " " + t("km")])));
         const [, labelKey] = NEXT[r.status] || [];
         if (labelKey) { const b = h("button", { class: "btn go" }, t(labelKey)); b.onclick = () => busy(b, () => advance(r, b)); put(actions, b); }

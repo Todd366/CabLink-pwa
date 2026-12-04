@@ -35,6 +35,7 @@ const EN = {
     atFair: "The fair price", offerBelow: "{n} below the fair price", offerAbove: "{n} above the fair price",
     tripsTaken: "Trips taken", tripsSpent: "Total spent", inProgress: "In progress", history: "History",
     youKept: "You kept", faresCollected: "Fares collected", keptSub: "from {fares} in fares, after the platform fee", bestTime: "Your best time", bestSub: "{n} trips, {kept} kept",
+    jobGoPickup: "Go to the pickup", jobWait: "Wait for your passenger", jobDrive: "Drive to the drop-off",
     quickParcel: "Parcel", parcelShort: "Send an item",
     welcomeTitle: "Rides for every village and town",
     welcomeSub: "Book a trusted driver by phone number. Pay cash. No bank card needed.",

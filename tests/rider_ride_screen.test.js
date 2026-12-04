@@ -29,3 +29,9 @@ test("driver request card shows what the driver earns and the fair-price tag, an
   assert.ok(/class: "reqcard"/.test(d) && /earnsYou/.test(d) && /driverEarns/.test(d));
   assert.ok(/priceStepper\(\{ value: price, min: r\.band\.min, max: r\.band\.max, fair,/.test(d));
 });
+
+test("driver job screen speaks to the driver (go to pickup, wait, drive), not the rider's wording", () => {
+  const d = fs.readFileSync(path.join(__dirname, "..", "app/js/screens/driver.js"), "utf8");
+  assert.ok(/jobGoPickup/.test(d) && /jobWait/.test(d) && /jobDrive/.test(d));
+  assert.ok(!/class: "status", style: "margin-bottom:14px" \}, h\("span", \{ class: "pulse" \}\), t\("status_" \+ r\.status\)\),\s*mapBtn/.test(d));
+});
