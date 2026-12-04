@@ -167,4 +167,27 @@ router.delete("/auth/account", sec.limit("account-delete", 3, 60 * 60 * 1000), a
     }
 });
 
+// ============================================================
+// POST /api/admin/reset-pin
+// Forgotten-PIN recovery for the pilot (no SMS provider yet).
+// Needs the raw ADMIN_KEY, never just a session, and is rate limited.
+// ============================================================
+router.post("/admin/reset-pin", async (req, res) => {
+    try {
+        const limit = await rateLimiter.checkAndRecord({ key: "admin-key:" + req.ip, maxAttempts: 10, windowMs: 15 * 60 * 1000 });
+        if (!limit.allowed) {
+            return res.status(429).json({ success: false, error: "Too many attempts — try again later" });
+        }
+        if (!sec.adminKeyValid(req)) {
+            return res.status(401).json({ success: false, error: "Admin key required" });
+        }
+        const { phone, newPin } = req.body || {};
+        const account = await auth.resetPin(phone, newPin);
+        res.json({ success: true, account: { name: account.name, role: account.role } });
+    } catch (error) {
+        const code = /not found/i.test(error.message) ? 404 : 400;
+        res.status(code).json({ success: false, error: error.message });
+    }
+});
+
 module.exports = router;

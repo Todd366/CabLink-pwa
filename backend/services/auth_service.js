@@ -473,6 +473,29 @@ async function changePin(accountId, currentPin, newPin) {
     return publicAccount(account);
 }
 
+// ADMIN PIN RESET
+// ------------------------------------------------------------
+// Recovery for a forgotten PIN while there is no SMS provider.
+// Only reachable through the raw ADMIN_KEY (see auth_api.js), never
+// through a normal session. It does not sign out sessions that are already open.
+async function resetPin(phone, newPin) {
+    if (!/^\d{6,12}$/.test(String(newPin || ""))) {
+        throw new Error("New PIN must be 6 to 12 digits");
+    }
+    const accounts = await loadAccounts();
+    const account = accounts.find(a => a.phone === normalizePhone(phone));
+    if (!account) {
+        throw new Error("Account not found");
+    }
+    const salt = crypto.randomBytes(16).toString("hex");
+    account.pinSalt = salt;
+    account.pinHash = hashPin(String(newPin), salt);
+    account.passwordless = false;
+    account.updatedAt = new Date().toISOString();
+    await saveAccount(account);
+    return publicAccount(account);
+}
+
 // "Never match me with this person": stored both ways so either side's matching skips the pair.
 async function setBlock(accountId, otherId, blocked) {
     if (!otherId || accountId === otherId) throw new Error("Invalid request");
@@ -613,6 +636,7 @@ async function saveWalletAddress(accountId, walletAddress) {
 }
 
 module.exports = {
+    resetPin,
     register,
     login,
     accountFromToken,
