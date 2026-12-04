@@ -23,3 +23,9 @@ test("rider live ride screen has the trip chat and the quick action row", () => 
 test("rider live ride screen draws the route line on the map", () => {
   assert.ok(/\/geo\/route\?fromLat=/.test(rider));
 });
+
+test("driver request card shows what the driver earns and the fair-price tag, and the counter sheet shows the fair-price meter", () => {
+  const d = fs.readFileSync(path.join(__dirname, "..", "app/js/screens/driver.js"), "utf8");
+  assert.ok(/class: "reqcard"/.test(d) && /earnsYou/.test(d) && /driverEarns/.test(d));
+  assert.ok(/priceStepper\(\{ value: price, min: r\.band\.min, max: r\.band\.max, fair,/.test(d));
+});

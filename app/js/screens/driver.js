@@ -108,7 +108,7 @@ export async function home() {
                     if (price === r.fare) price = Math.min(r.band.max, r.fare + 2);
                     const send = h("button", { class: "btn go" }, t("sendCounter"));
                     const close = openSheet(h("h2", null, t("counterPrompt")), h("p", { class: "muted small" }, t("fairLabel") + " " + money(fair) + " · " + money(r.band.min) + " – " + money(r.band.max)),
-                        priceStepper({ value: price, min: r.band.min, max: r.band.max, onChange: v => { price = v; } }), send);
+                        priceStepper({ value: price, min: r.band.min, max: r.band.max, fair, onChange: v => { price = v; } }), send);
                     send.onclick = () => busy(send, async () => {
                         if (price === r.fare) return toast(t("counterSame"), "error");
                         try { await api("/rides/" + encodeURIComponent(r.id) + "/counter", { method: "POST", body: { price } }); toast(t("counterSent"), "ok"); close(); loadRequests().catch(() => {}); }
@@ -116,7 +116,14 @@ export async function home() {
                     });
                 };
             }
-            return h("div", { style: "margin-bottom:18px" }, routeBlock(r.pickup, r.dropoff, null, null, r.stops), h("div", { style: "margin:10px 0", class: "small muted" }, meta), tagline ? h("p", { class: "small", style: "margin:0 0 10px;font-weight:700" }, tagline) : null, h("div", { style: "display:grid;gap:8px" }, b, counterBtn));
+            const dir = r.fare === fair || pct === 0 ? "fair" : r.fare > fair ? "high" : "low";
+            const chips = [r.source === "digital_mall" ? t("digitalMall") : null, r.pickupKm != null ? t("kmAway", { km: r.pickupKm }) : null, r.distanceKm > 0 ? r.distanceKm + " " + t("km") : null, r.paymentMethod === "cash" ? t("cash") : t("mobileMoney"), r.taskType === "delivery" ? t("sendParcel") : null].filter(Boolean);
+            return h("div", { class: "reqcard" },
+                h("div", { class: "reqtop" }, h("div", null, h("b", { class: "reqprice" }, money(r.fare)), h("small", null, t("earnsYou") + " " + money(r.driverEarns))),
+                    tagline ? h("span", { class: "fairchip", "data-k": dir }, tagline) : null),
+                routeBlock(r.pickup, r.dropoff, null, null, r.stops),
+                h("div", { class: "chips2" }, chips.map(c => h("span", null, c)), r.notes ? h("span", null, r.notes) : null),
+                h("div", { class: "reqact" }, counterBtn, b));
         })) : h("div", { class: "empty" }, h("b", null, t("noRequests")), t("waitingRequests")));
     };
     const setOnline = async on => {
