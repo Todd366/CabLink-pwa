@@ -23,3 +23,9 @@ test("docs folder holds only current documents", () => {
   assert.deepEqual(files, ["ARCHITECTURE.md", "LAUNCH_CHECKLIST.md", "REALITY_REVIEW.md", "ROADMAP.md"]);
   assert.ok(!fs.existsSync(path.join(root, "docs/architecture")));
 });
+
+test("Help answers match how fares work now (negotiated for rides, fixed for parcels)", () => {
+  const help = read("app/js/screens/help.js");
+  assert.ok(!/cannot be changed from the phone/i.test(help));
+  assert.ok(/counter/i.test(help) && /offer/i.test(help) && /fixed price/i.test(help));
+});
