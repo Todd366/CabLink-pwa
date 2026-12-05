@@ -38,7 +38,11 @@ async function base(container, { center = GABORONE, zoom = 12, zoomControl = tru
         }
         return { L, map };
     } catch (e) {
-        container.textContent = "Map not available right now. You can continue without it.";
+        loading = null;
+        const msg = document.createElement("span"); msg.textContent = "Map not available right now. You can continue without it.";
+        const again = document.createElement("button"); again.type = "button"; again.className = "btn ghost"; again.textContent = "Try the map again";
+        again.onclick = () => location.reload();
+        container.replaceChildren(msg, again);
         container.classList.add("map-off");
         return null;
     }

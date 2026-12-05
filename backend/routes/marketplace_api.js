@@ -3,6 +3,19 @@ const { safeEqual } = require("../middleware/security");
 const rideEngine = require("../canonical/ride_engine");
 const geo = require("../geo/geo");
 const { calcFare } = require("../pricing/fare");
+const routing = require("../geo/routing");
+const photon = require("../geo/photon");
+
+// A shop sends addresses as text. Known places first, then the map service, so a delivery is priced by
+// real road distance instead of a flat fee. Unknown address = no distance, and we say so.
+async function pointFor(label) {
+    const known = geo.coordsFromLabel(label);
+    if (known) return known;
+    const q = String(label || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (q.length < 3) return null;
+    const hits = await photon.remoteMatches(q, null);
+    return hits[0] ? { lat: hits[0].lat, lng: hits[0].lng } : null;
+}
 
 // ============================================================
 // DIGITAL MALL (bstm-marketplace-app) INTEGRATION
@@ -74,11 +87,15 @@ router.post("/marketplace/tasks", requireMarketplaceAuth, async (req, res) => {
             });
         }
 
-        // Work out the distance from known places / coordinates so the driver sees
-        // a real fare and distance. Falls back to the shop's own fare if unknown.
-        const a = geo.coordsFromLabel(pickup), b = geo.coordsFromLabel(dropoff);
-        const straight = a && b ? geo.haversineKm(a, b) : 0;
-        const km = straight ? Math.max(1, Math.round(straight * (straight < 12 ? 1.4 : 1.25) * 10) / 10) : 0;
+        // Road distance from the two addresses, so the driver sees a real fare and distance.
+        // If either address cannot be placed on the map the ride is created with no distance and
+        // the shop's own fare (or the flat minimum), and is marked distanceKnown: false.
+        const [a, b] = await Promise.all([pointFor(pickup), pointFor(dropoff)]);
+        let km = 0;
+        if (a && b) {
+            const r = await routing.routeBetween(a, b);
+            km = r && r.distanceKm > 0 ? Math.max(1, r.distanceKm) : 0;
+        }
         const given = Number(fare);
         const price = given > 0 && given <= 20000 ? Math.round(given) : (km ? calcFare({ distanceKm: km, taskType: "delivery" }).total : 25);
         const phone = String(customerPhone || "").replace(/[^\d+]/g, "").slice(0, 16) || null;
@@ -108,6 +125,7 @@ router.post("/marketplace/tasks", requireMarketplaceAuth, async (req, res) => {
         res.json({
             success: true,
             ride,
+            distanceKnown: km > 0,
             statusUrl: `/api/marketplace/tasks/${ride.id}/status`
         });
 

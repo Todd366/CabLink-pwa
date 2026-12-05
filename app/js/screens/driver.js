@@ -199,7 +199,7 @@ export function job({ id }) {
     const draw = r => {
         stopMap(); if (beat) { clearInterval(beat); beat = null; } holder.replaceChildren(); actions.replaceChildren();
         if (r.status === "COMPLETED") {
-            put(holder, h("h1", null, t("tripDone")), ticket(r.fare, [h("b", null, r.paymentMethod === "cash" ? "Collect cash" : "Mobile money"), r.paymentMethod === "cash" ? "from the passenger" : "ask the passenger to pay your number"]), r.reward && r.reward.amount ? h("p", { class: "muted", style: "margin-top:12px" }, "THB reward for this trip: " + r.reward.amount + " THB. See Rewards in Account.") : null);
+            put(holder, h("h1", null, t("tripDone")), ticket(r.fare, [h("b", null, r.paymentMethod === "cash" ? "Collect cash" : "Mobile money"), r.paymentMethod === "cash" ? (r.taskType === "delivery" ? "from the customer" : "from the passenger") : "ask the passenger to pay your number"]), r.reward && r.reward.amount ? h("p", { class: "muted", style: "margin-top:12px" }, "THB reward for this trip: " + r.reward.amount + " THB. See Rewards in Account.") : null);
             put(actions, h("button", { class: "btn", onClick: () => go("/driver/home") }, t("done")));
             if (r.passengerAccountId) {
                 const nb = h("button", { class: "btn quiet" }, "Never match me with this passenger");
@@ -221,7 +221,7 @@ export function job({ id }) {
         put(holder, h("h1", { class: "rhead" }, t(headKey)),
             h("p", { class: "muted", style: "margin:0 0 10px;font-weight:700" }, (r.passengerName ? r.passengerName + " \u00b7 " : "") + t("earnsYou") + " " + money(r.driverEarns != null ? r.driverEarns : r.fare)),
             liveBox, mapBtn, routeBlock(r.pickup, r.dropoff, null, null, r.stops), r.notes ? h("p", { class: "muted", style: "margin-top:12px" }, "“" + r.notes + "”") : null,
-            h("div", { style: "margin-top:16px" }, ticket(r.fare, [h("b", null, r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")), r.distanceKm + " " + t("km")])));
+            h("div", { style: "margin-top:16px" }, ticket(r.fare, [h("b", null, r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")), r.distanceKm > 0 ? r.distanceKm + " " + t("km") : ""])));
         const [, labelKey] = NEXT[r.status] || [];
         if (labelKey) { const b = h("button", { class: "btn go" }, t(labelKey)); b.onclick = () => busy(b, () => advance(r, b)); put(actions, b); }
         put(actions, h("div", { class: "qrow" },

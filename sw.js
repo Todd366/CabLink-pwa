@@ -2,7 +2,8 @@
 // - App shell is cached on install so the app opens with no signal.
 // - Static files: serve from cache, refresh in the background.
 // - API calls are never cached (ride data must be live).
-const VERSION = "cablink-v42";
+const VERSION = "cablink-v43";
+const MAP_CACHE = "cablink-maps-2";   // new name on purpose: the old cache could hold a failed map library that never expires
 const SHELL = [
     "/", "/index.html", "/manifest.json", "/app/css/app.css",
     "/app/js/main.js", "/app/js/store.js", "/app/js/api.js", "/app/js/i18n.js", "/app/js/ui.js",
@@ -16,18 +17,19 @@ self.addEventListener("install", e => {
     e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-    e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== "cablink-maps").map(k => caches.delete(k)))).then(() => self.clients.claim()));
+    e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== MAP_CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // Map tiles and the map library: cache as they are used so places you have
 // already seen still show with no signal. Capped so it never fills the phone.
-const MAP_CACHE = "cablink-maps";
 async function cacheFirst(req) {
     const c = await caches.open(MAP_CACHE);
-    const hit = await c.match(req);
+    const hit = await c.match(req.url);
     if (hit) return hit;
-    const res = await fetch(req);
-    if (res.ok || res.type === "opaque") {
-        c.put(req, res.clone());
+    // Ask with CORS so we can SEE the status. A reply we cannot read could be an error page and, once cached,
+    // would break the map on this phone for good. Only good answers are kept.
+    const res = await fetch(req.url, { mode: "cors", credentials: "omit" });
+    if (res.ok) {
+        c.put(req.url, res.clone());
         c.keys().then(keys => { if (keys.length > 300) c.delete(keys[0]); });
     }
     return res;
