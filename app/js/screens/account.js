@@ -78,6 +78,7 @@ export async function account() {
             })),
         section(t("grpApp"),
             row("pin", t("mapsPref"), store.maps ? "On" : t("mapsPrefSub"), () => { store.setMaps(!store.maps); go("/account", true); location.reload(); }),
+            row("clock", t("memTitle"), t("memSub"), () => go("/account/memory")),
             row("box", t("ecosystem"), t("ecosystemSub"), () => go("/ecosystem"))),
         section(t("grpAccount"),
             row("user", t("name"), me.name, () => {
@@ -116,5 +117,30 @@ export async function account() {
             el.querySelector("#stats").append(h("div", { class: "big-stat" }, h("div", null, h("b", null, String(done.length)), h("small", { class: "muted" }, t("trips"))), h("div", null, h("b", null, "P" + Math.round(total)), h("small", { class: "muted" }, t("spent")))));
         }).catch(() => {});
     }
+    return { el };
+}
+
+// What this phone remembers: show it, switch it off, clear it. All of it stays on this phone.
+export async function memory() {
+    const me = store.account, isDriver = me.role === "APPROVED_DRIVER";
+    const body = h("div", null);
+    const el = screen({ title: t("memTitle"), body, back: () => go("/account") });
+    const again = () => go("/account/memory", true);
+    const toggle = (ic, title, sub, on, set) => h("button", { class: "item", onClick: () => { set(!on); again(); } },
+        h("span", { class: "lead" }, icon(ic)), h("span", { class: "grow" }, h("b", null, title), h("small", null, sub)),
+        h("b", { class: on ? "memon" : "memoff" }, on ? t("memOn") : t("memOff")));
+    const fact = (title, value) => h("div", { class: "item" }, h("span", { class: "grow" }, h("b", null, title)), h("span", { class: "muted" }, value));
+    const trips = store.usage.length, offers = store.offerRatios.length;
+    body.append(
+        h("p", { class: "muted", style: "margin:4px 2px 14px" }, t("memIntro")),
+        h("div", { class: "list" }, toggle("star", t("memLearn"), t("memLearnSub"), store.learning, v => store.setLearning(v)),
+            toggle("phone", t("memHaptics"), t("memHapticsSub"), store.haptics, v => store.setHaptics(v))),
+        isDriver ? null : h("div", null, h("h3", { class: "grp" }, t("memHeld")),
+            h("div", { class: "list" },
+                fact(t("memTrips"), String(trips)),
+                fact(t("memOffers"), offers >= 3 ? String(offers) : t("memNotEnough")),
+                fact(t("memRecents"), String(store.recents.length)),
+                fact(t("memDraft"), store.loadDraft() ? t("memYes") : t("memNo")))),
+        isDriver ? null : h("button", { class: "btn ghost", style: "margin-top:22px", onClick: () => { store.clearLearning(); toast(t("memCleared"), "ok"); again(); } }, t("memClear")));
     return { el };
 }

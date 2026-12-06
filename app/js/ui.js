@@ -82,6 +82,8 @@ export function spinner(label) { return h("div", { class: "busy", role: "status"
 // never send two requests.
 export async function busy(btn, fn) {
     if (btn.disabled) return;
+    // A light tap on big actions (request, accept, complete). Silent where the phone cannot, or when switched off.
+    try { if (navigator.vibrate && localStorage.getItem("cl.haptics") !== "off") navigator.vibrate(12); } catch (e) { /* no vibration */ }
     btn.disabled = true; btn.classList.add("loading");
     try { return await fn(); } finally { btn.disabled = false; btn.classList.remove("loading"); }
 }

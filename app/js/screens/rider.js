@@ -13,7 +13,7 @@ import { shareTrip, announcements, put, ticket, routeBlock, statusLabel, isActiv
 
 // The trip being built. Lives in memory so each screen only asks one thing.
 export const draft = { task: "ride", dest: null, pickup: null, km: null, vehicle: "standard", pay: "cash", notes: "", stops: [], offer: null };
-const resetDraft = () => Object.assign(draft, { task: "ride", dest: null, pickup: null, km: null, vehicle: "standard", pay: "cash", notes: "", stops: [], offer: null });
+const resetDraft = () => { store.clearDraft(); return Object.assign(draft, { task: "ride", dest: null, pickup: null, km: null, vehicle: "standard", pay: "cash", notes: "", stops: [], offer: null }); };
 const placeLabel = p => p ? (p.region ? p.name + ", " + p.region : p.name) : "";
 const KM_CHOICES = [2, 5, 10, 20, 40, 80];
 
@@ -24,14 +24,15 @@ export async function home() {
     const me = store.account;
     const mapBox = h("div", { class: "stagemap" });
     const startTask = task => { draft.task = task; go("/rider/where/dest"); };
-    const pick = place => { draft.task = "ride"; draft.dest = place; draft.km = place.km || null; go("/rider/trip"); };
+    const pick = place => { draft.task = "ride"; draft.dest = place; draft.km = place.km || null; store.saveDraft(draft); go("/rider/trip"); };
     const saved = store.saved, recents = store.recents.slice(0, 3);
     const tiles = [
         ["home", "pin", t("home"), saved.home, () => pick(saved.home)],
         ["work", "briefcase", t("work"), saved.work, () => pick(saved.work)]
     ].filter(x => x[3]).map(([k, ic, label, place, fn]) => h("button", { class: "tile", onClick: fn }, h("span", { class: "tic" }, icon(ic, 20)), h("b", null, label), h("small", null, place.name)));
     tiles.push(h("button", { class: "tile", onClick: () => startTask("delivery") }, h("span", { class: "tic alt" }, icon("box", 20)), h("b", null, t("quickParcel")), h("small", null, t("parcelShort"))));
-    const sugg = store.suggestion();
+    const unfinished = store.loadDraft();
+    const sugg = unfinished ? null : store.suggestion();
     const sheet = h("div", { class: "stagesheet" },
         h("button", { class: "grab", "aria-label": "Expand or collapse", onClick: () => sheet.classList.toggle("min") }),
         h("div", { id: "active" }),
@@ -42,6 +43,10 @@ export async function home() {
         recents.length ? h("div", { class: "list recents" }, recents.map(r =>
             h("button", { class: "item", onClick: () => pick(r) },
                 h("span", { class: "lead" }, icon("clock")), h("span", { class: "grow" }, h("b", null, clean(r.name)), h("small", null, r.region))))) : null,
+        unfinished ? h("button", { class: "sugg", onClick: () => { Object.assign(draft, unfinished); go("/rider/trip"); } },
+            h("span", { class: "sicon" }, icon("pin", 20)),
+            h("span", { class: "grow" }, h("b", null, t("contT", { name: clean(unfinished.dest.name) })), h("small", null, t("contS"))),
+            h("span", { class: "sgo" }, t("contGo"))) : null,
         sugg ? h("button", { class: "sugg", onClick: () => pick(sugg) },
             h("span", { class: "sicon" }, icon("clock", 20)),
             h("span", { class: "grow" }, h("b", null, t("sugT", { name: sugg.name })), h("small", null, t("sugS"))),
@@ -80,7 +85,7 @@ export async function home() {
             const { ride } = await api("/rides/" + encodeURIComponent(rid));
             if (isActive(ride.status)) {
                 el.querySelector("#active").append(h("button", { class: "status", style: "margin-bottom:12px;width:100%;border:0;cursor:pointer", onClick: () => go("/rider/ride/" + rid) },
-                    h("span", { class: "pulse" }), statusLabel(ride.status)));
+                    h("span", { class: "pulse" }), (ride.taskType === "delivery" ? t("quickParcel") + " \u00b7 " : "") + statusLabel(ride.status)));
             } else store.setActiveRide(null);
         } catch (e) { if (e.status === 404 || e.status === 403) store.setActiveRide(null); }
     }
@@ -98,6 +103,7 @@ export function where({ kind }) {
         const p = Object.assign({}, place);
         if (km) { p.km = km; draft.km = km; } else { draft.km = null; }
         if (isDest) { draft.dest = p; store.addRecent(p); } else draft.pickup = p;
+        store.saveDraft(draft);
         go("/rider/trip", true);
     };
     const askDistance = name => {
@@ -172,6 +178,7 @@ export function pin({ kind }) {
         const place = { name: found.name, region: found.region, lat: spot.lat, lng: spot.lng };
         draft.km = null;
         if (isDest) { draft.dest = place; store.addRecent(place); } else draft.pickup = place;
+        store.saveDraft(draft);
         go("/rider/trip", true);
     };
     locate.onclick = () => {
@@ -259,7 +266,7 @@ export function trip() {
         const usual = canOffer ? store.habitRatio() : null;
         const offer = canOffer ? Math.min(bd.max, Math.max(bd.min, draft.offer == null ? (usual ? Math.round(fare * usual) : fare) : draft.offer)) : fare;
         if (canOffer) {
-            const hint = h("p", { class: "muted small", style: "margin:8px 2px 0" }, t("fairPrice") + " " + money(fare) + " · " + t("offerRange", { min: money(bd.min), max: money(bd.max) }));
+            const hint = h("p", { class: "muted small", style: "margin:8px 2px 0" }, t("fairPrice") + " " + money(fare) + " · " + t("offerRange", { min: money(bd.min), max: money(bd.max) }) + (route.driverSharePct ? " \u00b7 " + t("driverKeeps", { n: route.driverSharePct }) : ""));
             put(sheet, h("h3", null, t("yourOffer")), priceStepper({ value: offer, min: bd.min, max: bd.max, fair: fare, onChange: v => { draft.offer = v; const b = el.querySelector("#reqbtn"); if (b) b.textContent = t("requestRide") + " · " + money(v); } }), hint);
         }
         if (draft.task === "ride") {
