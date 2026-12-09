@@ -7,16 +7,19 @@ One CabLink, one repo, one front end, one backend, built in place. No archive fo
 PRICING (decided)
 Negotiated fares for rides, no surge. Deliveries fixed. Offer band 0.85 to 1.30 of the fair fare, minimum P10 (PROPOSED, not yet confirmed by Todd). Driver keeps about 89 percent of a ride fare in the current code (12 percent fee on cost); deliveries 80/20. Not yet confirmed as the number to promise.
 
-BUILT AND PUSHED (patches 01 to 12; 13 and 14 packaged)
-01 map-first home, pin picker, place search, road-distance fares, Help. 02 negotiated fares. 03 pending-driver fix. 04 trip code, trip chat. 05 null text, coordinates, map tiles, grouped Account. 06 redesign drop 1 (welcome, map home, offer meter, calm map, on-device suggestions). 07 one-app cleanup. 08 restored rider trip code and chat lost in 05. 09 live ride screen. 10 Trips history, duplicate translation keys. 11 driver home request cards. 12 driver Earnings (kept after fee, best time). 13 driver job screen. 14 usual-offer memory.
+BUILT AND PUSHED (patches 01 to 19; 20 packaged)
+01 map-first home, pin picker, place search, road-distance fares, Help. 02 negotiated fares. 03 pending-driver fix. 04 trip code, trip chat. 05 null text, coordinates, map tiles, grouped Account. 06 redesign drop 1. 07 one-app cleanup. 08 restored rider trip code and chat lost in 05. 09 live ride screen. 10 Trips history. 11 driver home. 12 driver Earnings. 13 driver job screen. 14 usual offer, roadmap in repo. 15 honest README and architecture. 16 admin-key PIN reset. 17 Help matches negotiated fares. 18 Mall deliveries priced by road distance, map cache fix. 19 living-apps stages 1 to 3 (memory screen, saved booking, vibration), driver share shown.
+20 status changes can no longer overwrite each other.
+Mall function dispatch-to-cablink v13 (live) sends the shop's real address as pickup. Verified on a real phone 5 Dec: Mall order to driver to completed delivery.
+
+PLAN TO FINISH BY 31 DEC 2026 (pilot launch first, public launch items after)
+By 12 Dec: Todd approves his own driver application and vehicle in admin; runs one full rider trip (offer, counter, accept, code, pickup, drop-off, rating) and one Mall delivery with a room that has an address; checks the map on the phone; sets SUPPORT_PHONE and SUPPORT_WHATSAPP. Claude fixes whatever those tests show.
+By 19 Dec: Mall delivery progress flowing back to the Mall order page (needs a small Mall database change and Todd's yes); notification switches and the driver idle tip (stage 4); 10 real rides with 2 or 3 drivers; read the admin App errors tab.
+By 26 Dec: compare the fare with 3 or 4 real taxi prices and adjust; off-site backup copy; query rides by status instead of the whole table; Huawei push test with the app closed.
+By 31 Dec: pilot is open to invited drivers and riders. Public launch items stay open until Todd supplies them: SMS provider account, paid hosting plans, lawyer review of terms, store accounts, removal of unused Firebase variables.
 
 OPEN, NEEDS TODD
-bstm-marketplace-app zip, so the Mall's server can send deliveries with the new MARKETPLACE_API_KEY.
-Second ADMIN account (POST /api/admin/bootstrap), then approve the driver application and verify the vehicle, so a full real trip can be tested.
-Confirm the driver share to promise (about 89 percent rides).
-Setswana wording for the new lines (they show in English until then).
-Real-phone check of the calmer map tint and the new screens.
-Git history clean (removes old generations from history; needs a backup and an explicit yes).
+Approve your own driver application and vehicle in admin (log in as the admin 78355551). Set SUPPORT_PHONE and SUPPORT_WHATSAPP in Vercel. Add addresses to Mall rooms 23 to 26 so their deliveries are priced by distance. Yes or no on the Mall progress-sync database change. Setswana wording for the new lines. SMS provider account for phone verification. Git history clean (needs a backup and an explicit yes).
 
 NEXT BUILD
 Show the driver share on the driver and rider screens once confirmed. Account and Help restyle. Pickup pin snapping to the nearest road. ETA from real trip times once there are trips. Driver idle tip from busy areas. Admin screens left as they are. A real map style needs a free tile provider (OpenFreeMap vector tiles would add a heavy map library; decide after the pilot).

@@ -363,6 +363,16 @@ async function all() {
 // UPDATE
 // ============================================================
 
+// A change that sets a new status is only saved if the ride is still in the status we just read.
+// Otherwise another request (for example a cancel and an "arrived" at the same instant) already changed
+// it, and saving would silently overwrite that change. The caller gets a 409 instead.
+function rideChanged() {
+    const e = new Error("This ride just changed. Check its latest status and try again.");
+    e.status = 409;
+    e.code = "RIDE_CHANGED";
+    return e;
+}
+
 async function update(
     id,
     changes
@@ -373,7 +383,6 @@ async function update(
             id
         );
 
-
     if (
         !existing
     ) {
@@ -382,19 +391,18 @@ async function update(
 
     }
 
-
     const updated = {
-
         ...existing,
-
         ...changes,
-
         updatedAt:
             new Date()
                 .toISOString()
-
     };
 
+    const guard =
+        changes &&
+        changes.status !== undefined &&
+        existing.status !== undefined;
 
     if (
         MODE ===
@@ -422,6 +430,24 @@ async function update(
         const db =
             getSupabaseAdapter();
 
+        if (guard) {
+
+            const applied =
+                await db.writeIfStatus(
+                    COLLECTION,
+                    String(id),
+                    updated,
+                    existing.status
+                );
+
+            if (!applied) {
+                throw rideChanged();
+            }
+
+            return updated;
+
+        }
+
         await db.write(
             COLLECTION,
             String(id),
@@ -432,10 +458,8 @@ async function update(
 
     }
 
-
     const rides =
         loadLocal();
-
 
     const index =
         rides.findIndex(
@@ -443,7 +467,6 @@ async function update(
                 ride.id ===
                 String(id)
         );
-
 
     if (
         index ===
@@ -454,15 +477,19 @@ async function update(
 
     }
 
+    if (
+        guard &&
+        rides[index].status !== existing.status
+    ) {
+        throw rideChanged();
+    }
 
     rides[index] =
         updated;
 
-
     saveLocal(
         rides
     );
-
 
     return updated;
 

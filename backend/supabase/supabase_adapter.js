@@ -177,6 +177,36 @@ async function remove(collection, id) {
 }
 
 // ============================================================
+// WRITE ONLY IF THE STATUS IS STILL WHAT THE CALLER SAW
+// ============================================================
+//
+// One UPDATE with a WHERE clause on the stored status. The database checks the status and writes in the
+// same step, so two requests that read the same status cannot both win (for example a rider cancelling
+// at the same instant a driver marks arrival). Returns true if this write applied, false if the status had
+// already changed. No database function is needed.
+
+async function writeIfStatus(collection, id, data, expectedStatus) {
+
+    if (!collection || !id) {
+        throw new Error("Supabase collection and document ID are required");
+    }
+
+    const { data: rows, error } = await db()
+        .from("cablink_store")
+        .update({ data, updated_at: new Date().toISOString() })
+        .eq("collection", collection)
+        .eq("id", String(id))
+        .eq("data->>status", String(expectedStatus))
+        .select("id");
+
+    if (error) {
+        throw new Error("Supabase conditional write failed: " + error.message);
+    }
+
+    return Array.isArray(rows) && rows.length === 1;
+}
+
+// ============================================================
 // ATOMIC ACCEPT (first-driver-wins)
 // ============================================================
 //
@@ -229,6 +259,7 @@ module.exports = {
     list,
     delete: remove,
     acceptDocument,
+    writeIfStatus,
     ledgerMerge,
     status
 };

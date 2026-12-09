@@ -825,6 +825,10 @@ router.patch("/:id", sec.requireAuth, authorizeTransition, async (req, res) => {
 
     } catch (error) {
 
+        if (error && error.code === "RIDE_CHANGED") {
+            return res.status(409).json({ success: false, code: "RIDE_CHANGED", error: error.message });
+        }
+
         console.error(
             "❌ Ride update error:",
             error
@@ -876,6 +880,10 @@ router.patch("/:id/state", sec.requireAuth, authorizeTransition, async (req,res)
         return res.json(result);
 
     } catch(error){
+
+        if (error && error.code === "RIDE_CHANGED") {
+            return res.status(409).json({ success: false, code: "RIDE_CHANGED", error: error.message });
+        }
 
         console.error(
             "State transition error:",

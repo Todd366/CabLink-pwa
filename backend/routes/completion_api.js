@@ -60,6 +60,15 @@ router.patch(
 
         } catch (error) {
 
+            // Two "complete" taps at the same instant: one wins. If the ride is now completed, say so plainly.
+            if (error && error.code === "RIDE_CHANGED") {
+                const now = await eng.getRide(req.params.id).catch(() => null);
+                if (now && now.status === "COMPLETED") {
+                    return res.status(200).json({ success: true, alreadyCompleted: true, ride: now });
+                }
+                return res.status(409).json({ success: false, code: "RIDE_CHANGED", error: error.message });
+            }
+
             console.error(
                 "❌ Canonical ride completion error:",
                 error
