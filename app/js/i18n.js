@@ -43,6 +43,7 @@ const EN = {
     memOn: "On", memOff: "Off", memHeld: "Held on this phone", memTrips: "Trips remembered", memOffers: "Offers remembered", memRecents: "Recent places",
     memDraft: "Unfinished booking", memYes: "Yes", memNo: "No", memNotEnough: "Not enough yet", memClear: "Clear what this phone learned", memCleared: "Cleared",
     driverKeeps: "The driver keeps about {n}%",
+    alertsTitle: "Trip alerts", alertsSub: "Counter-offers, messages and driver updates", alertsNo: "Not available", alertsNoSub: "This phone or browser cannot show alerts", alertsBlocked: "Blocked in this phone's settings for CabLink", alertsFail: "Could not change alerts. Try again.",
     quickParcel: "Parcel", parcelShort: "Send an item",
     welcomeTitle: "Rides for every village and town",
     welcomeSub: "Book a trusted driver by phone number. Pay cash. No bank card needed.",

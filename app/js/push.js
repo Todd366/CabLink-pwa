@@ -27,3 +27,26 @@ export async function enablePush({ ask = true } = {}) {
         return true;
     } catch (e) { return false; }
 }
+
+// Are alerts on for this phone right now? Never throws.
+export async function pushState() {
+    try {
+        if (!pushSupported()) return { supported: false, on: false };
+        if (Notification.permission === "denied") return { supported: true, on: false, blocked: true };
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription();
+        return { supported: true, on: !!sub && Notification.permission === "granted" };
+    } catch (e) { return { supported: false, on: false }; }
+}
+
+// Switch alerts off for this phone: tell the server first so it stops pushing, then drop the subscription.
+export async function disablePush() {
+    try {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription();
+        if (!sub) return true;
+        await api("/push/unsubscribe", { method: "POST", body: { endpoint: sub.endpoint } }).catch(() => null);
+        await sub.unsubscribe();
+        return true;
+    } catch (e) { return false; }
+}

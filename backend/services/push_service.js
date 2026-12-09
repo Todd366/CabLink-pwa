@@ -22,6 +22,11 @@ async function save({ accountId, subscription }) {
     await auth().addPushSubscription(accountId, subscription);
 }
 
+async function remove({ accountId, endpoint }) {
+    if (typeof endpoint !== "string" || !endpoint) throw new Error("endpoint is required");
+    await auth().removePushSubscription(accountId, endpoint);
+}
+
 async function sendTo(accountId, subs, payload) {
     let sent = 0;
     for (const sub of subs) {
@@ -54,7 +59,7 @@ async function sendToOnlineDrivers(payload) {
 }
 
 module.exports = {
-    save, sendToAccount, sendToOnlineDrivers,
+    save, remove, sendToAccount, sendToOnlineDrivers,
     isConfigured: () => configured,
     publicKey: VAPID_PUBLIC_KEY
 };

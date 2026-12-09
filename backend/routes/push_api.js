@@ -19,4 +19,14 @@ router.post("/push/subscribe", sec.requireAuth, sec.limit("push-subscribe", 20, 
     }
 });
 
+// Switching alerts off: this phone's subscription is removed from the account, so nothing more is pushed to it.
+router.post("/push/unsubscribe", sec.requireAuth, sec.limit("push-unsubscribe", 20, 60 * 60 * 1000), async (req, res) => {
+    try {
+        await push.remove({ accountId: req.account.id, endpoint: (req.body || {}).endpoint });
+        res.json({ success: true });
+    } catch (error) {
+        res.status(400).json({ success: false, error: error.message });
+    }
+});
+
 module.exports = router;

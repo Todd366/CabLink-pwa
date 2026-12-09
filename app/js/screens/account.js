@@ -2,6 +2,7 @@ import { h, icon, toast, busy, showPhone, cleanPhone } from "../ui.js";
 import { t } from "../i18n.js";
 import { store } from "../store.js";
 import { api } from "../api.js";
+import { pushState, disablePush, enablePush } from "../push.js";
 import { go } from "../router.js";
 import { screen, riderTabs, driverTabs } from "../shell.js";
 import { openSheet, supportButtons } from "./common.js";
@@ -131,9 +132,24 @@ export async function memory() {
         h("b", { class: on ? "memon" : "memoff" }, on ? t("memOn") : t("memOff")));
     const fact = (title, value) => h("div", { class: "item" }, h("span", { class: "grow" }, h("b", null, title)), h("span", { class: "muted" }, value));
     const trips = store.usage.length, offers = store.offerRatios.length;
+    const alertSub = h("small", null, t("alertsSub")), alertState = h("b", { class: "memoff" }, "\u2026");
+    const alertRow = h("button", { class: "item" }, h("span", { class: "lead" }, icon("phone")), h("span", { class: "grow" }, h("b", null, t("alertsTitle")), alertSub), alertState);
+    pushState().then(st => {
+        if (!st.supported) { alertState.textContent = t("alertsNo"); alertSub.textContent = t("alertsNoSub"); return; }
+        if (st.blocked) { alertState.textContent = t("memOff"); alertSub.textContent = t("alertsBlocked"); return; }
+        const paint = on => { alertState.textContent = on ? t("memOn") : t("memOff"); alertState.className = on ? "memon" : "memoff"; };
+        paint(st.on);
+        let on = st.on;
+        alertRow.onclick = async () => {
+            alertRow.disabled = true;
+            const ok = on ? await disablePush() : await enablePush({ ask: true });
+            on = on ? !ok : !!ok; paint(on); alertRow.disabled = false;
+            if (!ok) toast(t("alertsFail"), "error");
+        };
+    });
     body.append(
         h("p", { class: "muted", style: "margin:4px 2px 14px" }, t("memIntro")),
-        h("div", { class: "list" }, toggle("star", t("memLearn"), t("memLearnSub"), store.learning, v => store.setLearning(v)),
+        h("div", { class: "list" }, alertRow, toggle("star", t("memLearn"), t("memLearnSub"), store.learning, v => store.setLearning(v)),
             toggle("phone", t("memHaptics"), t("memHapticsSub"), store.haptics, v => store.setHaptics(v))),
         isDriver ? null : h("div", null, h("h3", { class: "grp" }, t("memHeld")),
             h("div", { class: "list" },
