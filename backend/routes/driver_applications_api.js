@@ -120,6 +120,32 @@ router.get("/admin/accounts", requireAdmin, async (req, res) => {
 });
 
 // ============================================================
+// ADMIN: RESET SOMEONE'S PIN
+// ============================================================
+// For a rider or driver who is locked out (no SMS provider yet). Makes a random 6-digit temporary PIN, shows
+// it once to the admin, who passes it on; the person then changes it in Account. Admin accounts cannot be
+// reset this way, so one admin cannot take over another; those need the raw ADMIN_KEY.
+router.post("/admin/accounts/:id/reset-pin", requireAdmin, async (req, res) => {
+    try {
+        const accounts = await auth.allAccounts();
+        const target = accounts.find(a => a.id === req.params.id);
+        if (!target) {
+            return res.status(404).json({ success: false, error: "Account not found" });
+        }
+        if (target.role === "ADMIN") {
+            return res.status(403).json({ success: false, error: "Admin accounts can only be reset with the admin key" });
+        }
+        const admin = await auth.accountFromRequest(req);
+        const pin = String(require("crypto").randomInt(100000, 1000000));
+        await auth.resetPin(target.phone, pin, admin ? admin.id : null);
+        console.log("[ADMIN] PIN reset for", target.id, "by", admin ? admin.id : "?");
+        res.json({ success: true, pin, name: target.name, phone: target.phone });
+    } catch (error) {
+        res.status(400).json({ success: false, error: error.message });
+    }
+});
+
+// ============================================================
 // ADMIN BOOTSTRAP
 // ============================================================
 // One-time (or rare) action: promote a logged-in account to the

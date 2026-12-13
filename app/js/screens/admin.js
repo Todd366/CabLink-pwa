@@ -18,6 +18,22 @@ export function admin() {
 
     const act = async (fn, again = true) => { try { await fn(); toast(t("saved"), "ok"); if (again) draw(); } catch (e) { toast(e.message, "error"); } };
 
+    // Ask first, then show the temporary PIN once.
+    const resetPin = a => {
+        const close = openSheet(h("h3", null, t("resetPinTitle", { name: a.name })), h("p", { class: "muted" }, t("resetPinAsk")),
+            h("div", { style: "display:grid;gap:8px;margin-top:12px" },
+                h("button", { class: "btn", onClick: async e => {
+                    e.target.disabled = true;
+                    try {
+                        const r = await api("/admin/accounts/" + encodeURIComponent(a.id) + "/reset-pin", { method: "POST" });
+                        close();
+                        const done = openSheet(h("h3", null, t("resetPinDone", { name: r.name })), h("div", { class: "pincard" }, h("small", null, t("resetPinTemp")), h("b", null, r.pin)),
+                            h("p", { class: "muted" }, t("resetPinTell")), h("button", { class: "btn", onClick: () => done() }, t("done")));
+                    } catch (err) { e.target.disabled = false; toast(err.message, "error"); }
+                } }, t("resetPin")),
+                h("button", { class: "btn ghost", onClick: () => close() }, t("cancel"))));
+    };
+
     const views = {
         async apps() {
             const { applications } = await api("/admin/driver-applications?status=PENDING");
@@ -55,7 +71,8 @@ export function admin() {
             const { accounts } = await api("/admin/accounts");
             const by = {}; accounts.forEach(a => { by[a.role] = (by[a.role] || 0) + 1; });
             return h("div", null, h("p", { class: "muted" }, Object.entries(by).map(([k, v]) => v + " " + k.toLowerCase().replace("_", " ")).join(" · ")),
-                card(accounts.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).map(a => row(h("span", { class: "grow" }, h("b", null, a.name), h("small", null, "+267 " + showPhone(a.phone) + " · " + a.role.toLowerCase().replace("_", " ") + " · " + ago(a.createdAt)))))));
+                card(accounts.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).map(a => row(h("span", { class: "grow" }, h("b", null, a.name), h("small", null, "+267 " + showPhone(a.phone) + " · " + a.role.toLowerCase().replace("_", " ") + " · " + ago(a.createdAt))),
+                    a.role === "ADMIN" ? null : h("button", { class: "chip", onClick: () => resetPin(a) }, t("resetPin"))))));
         },
         async news() {
             const { announcements } = await api("/admin/announcements");

@@ -478,7 +478,7 @@ async function changePin(accountId, currentPin, newPin) {
 // Recovery for a forgotten PIN while there is no SMS provider.
 // Only reachable through the raw ADMIN_KEY (see auth_api.js), never
 // through a normal session. It does not sign out sessions that are already open.
-async function resetPin(phone, newPin) {
+async function resetPin(phone, newPin, byAccountId) {
     if (!/^\d{6,12}$/.test(String(newPin || ""))) {
         throw new Error("New PIN must be 6 to 12 digits");
     }
@@ -491,7 +491,9 @@ async function resetPin(phone, newPin) {
     account.pinSalt = salt;
     account.pinHash = hashPin(String(newPin), salt);
     account.passwordless = false;
-    account.updatedAt = new Date().toISOString();
+    account.pinResetAt = new Date().toISOString();
+    account.pinResetBy = byAccountId || "admin-key";
+    account.updatedAt = account.pinResetAt;
     await saveAccount(account);
     return publicAccount(account);
 }
