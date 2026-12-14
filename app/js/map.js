@@ -102,13 +102,18 @@ export async function liveMap(container) {
     const m = await base(container, { center: GABORONE, zoom: 13, zoomControl: false });
     if (!m) return { setUser() {}, setDrivers() {}, destroy() {} };
     const { L, map } = m;
-    let me = null;
+    let me = null, ring = null;
     const cars = [];
     const you = L.divIcon({ className: "mk mk-me", html: "<span></span>", iconSize: [22, 22], iconAnchor: [11, 11] });
     return {
-        setUser(lat, lng) {
+        // accuracy (metres) draws the soft circle: how sure the phone is. Capped so a bad fix does not flood the map.
+        setUser(lat, lng, accuracy) {
             if (me) me.setLatLng([lat, lng]); else me = L.marker([lat, lng], { icon: you, interactive: false }).addTo(map);
-            map.setView([lat, lng], 15);
+            const r = Math.min(Math.max(Number(accuracy) || 0, 0), 400);
+            if (r >= 10) {
+                if (ring) ring.setLatLng([lat, lng]).setRadius(r); else ring = L.circle([lat, lng], { radius: r, color: "#05667f", weight: 1, opacity: .35, fillColor: "#05667f", fillOpacity: .08, interactive: false }).addTo(map);
+            } else if (ring) { ring.remove(); ring = null; }
+            map.setView([lat, lng], r > 120 ? 15 : 16);
         },
         setDrivers(list) {
             cars.splice(0).forEach(c => c.remove());

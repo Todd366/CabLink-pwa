@@ -67,11 +67,11 @@ export async function home() {
     // The map, your position and the drivers around you.
     if (store.maps) {
         liveMap(mapBox).then(ctl => {
-            const here = (lat, lng) => {
-                ctl.setUser(lat, lng);
+            const here = (lat, lng, acc) => {
+                ctl.setUser(lat, lng, acc);
                 api("/drivers/nearby?lat=" + lat + "&lng=" + lng).then(({ drivers }) => ctl.setDrivers(drivers || [])).catch(() => {});
             };
-            if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => here(p.coords.latitude, p.coords.longitude), () => {}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 120000 });
+            if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => here(p.coords.latitude, p.coords.longitude, p.coords.accuracy), () => {}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 120000 });
         });
     } else mapBox.classList.add("stagemap-off");
 
@@ -157,25 +157,32 @@ export function where({ kind }) {
 export function pin({ kind }) {
     const isDest = kind === "dest";
     const mapBox = h("div", { class: "stagemap" }, spinner());
-    const name = h("b", null, t("locating")), region = h("small", null, "");
+    const name = h("b", null, t("locating")), region = h("small", null, ""), snapNote = h("small", { class: "snapnote" }, "");
     const use = h("button", { class: "btn go", disabled: true }, t("useSpot"));
     const locate = h("button", { class: "round locate", "aria-label": t("useMyLocation") }, icon("nav", 22));
     let ctl = null, spot = null, found = null, seq = 0, timer = null;
     const moved = p => {
-        spot = p; found = null; use.disabled = true; name.textContent = t("locating"); region.textContent = "";
+        spot = p; found = null; use.disabled = true; name.textContent = t("locating"); region.textContent = ""; snapNote.textContent = "";
         clearTimeout(timer);
         const mine = ++seq;
         timer = setTimeout(async () => {
-            let r = null;
-            try { r = await api("/geo/reverse?lat=" + p.lat + "&lng=" + p.lng); } catch (e) { r = null; }
+            let r = null, sn = null;
+            await Promise.all([
+                api("/geo/reverse?lat=" + p.lat + "&lng=" + p.lng).then(x => { r = x; }).catch(() => {}),
+                api("/geo/snap?lat=" + p.lat + "&lng=" + p.lng).then(x => { sn = x; }).catch(() => {})
+            ]);
             if (mine !== seq) return;
+            // Use the road point only when it is close: a pin deep inside a plot should not jump far away.
+            const onRoad = sn && sn.snapped && sn.metres <= SNAP_MAX_M ? sn : null;
             found = r && r.name ? { name: r.name, region: r.region || "" } : { name: describePin(p.lat, p.lng).replace(/\s*\(.*\)$/, ""), region: "" };
+            found.at = onRoad ? { lat: onRoad.lat, lng: onRoad.lng } : { lat: p.lat, lng: p.lng };
+            snapNote.textContent = !sn || !sn.snapped ? "" : !onRoad ? t("snapFar", { m: sn.metres }) : sn.metres < 6 ? t("snapExact") : t("snapMoved", { m: sn.metres, road: sn.road || t("snapRoad") });
             name.textContent = found.name; region.textContent = found.region; use.disabled = false;
         }, 350);
     };
     use.onclick = () => {
         if (!spot || !found) return;
-        const place = { name: found.name, region: found.region, lat: spot.lat, lng: spot.lng };
+        const place = { name: found.name, region: found.region, lat: found.at.lat, lng: found.at.lng };
         draft.km = null;
         if (isDest) { draft.dest = place; store.addRecent(place); } else draft.pickup = place;
         store.saveDraft(draft);
@@ -188,7 +195,7 @@ export function pin({ kind }) {
     const body = h("div", { class: "stage" }, mapBox,
         h("div", { class: "stagetop" }, h("button", { class: "round", "aria-label": t("back"), onClick: () => go("/rider/where/" + kind) }, icon("back")), h("span", { class: "greetpill" }, isDest ? t("dropoff") : t("pickup")), locate),
         h("div", { class: "stagesheet" }, h("div", { class: "grab" }), h("p", { class: "muted small", style: "margin:0 0 8px" }, t("pinHint")),
-            h("div", { class: "item", style: "cursor:default;margin-bottom:12px" }, h("span", { class: "lead" }, icon("pin")), h("span", { class: "grow" }, name, region)), use));
+            h("div", { class: "item", style: "cursor:default;margin-bottom:12px" }, h("span", { class: "lead" }, icon("pin")), h("span", { class: "grow" }, name, region, snapNote)), use));
     const el = screen({ body, cls: "stagepage" });
     const start = (isDest ? draft.dest : draft.pickup);
     const open = start && start.lat != null ? start : null;
@@ -205,6 +212,7 @@ export function pin({ kind }) {
 const tag = p => p.lat != null ? clean(placeLabel(p)) + " (" + Number(p.lat).toFixed(5) + "," + Number(p.lng).toFixed(5) + ")" : placeLabel(p);
 const pt = p => p && p.lat != null && p.lng != null ? { lat: Number(p.lat), lng: Number(p.lng) } : null;
 const STOP_FEE = 5;
+const SNAP_MAX_M = 60;     // a road point further than this from the pin is shown as a note, not used
 
 export function trip() {
     if (!draft.dest) { go("/rider/home", true); return null; }

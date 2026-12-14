@@ -85,4 +85,20 @@ router.get("/geo/reverse", sec.requireAuth, async (req, res) => {
     res.json({ success: true, ...out });
 });
 
+// Where a driver can actually stop: the nearest drivable road to the pin. Never fails the booking:
+// if no router answers, the pin is returned as it is (snapped: false).
+router.get("/geo/snap", sec.requireAuth, async (req, res) => {
+    const lat = Number(req.query.lat), lng = Number(req.query.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inBw(lat, lng)) return res.status(400).json({ success: false, error: "Point must be in Botswana" });
+    const lim = await rateLimiter.checkAndRecord({ key: "snap:" + (req.account && req.account.id || req.ip), maxAttempts: 90, windowMs: 60 * 1000 });
+    if (!lim.allowed) return res.status(429).json({ success: false, error: "Slow down a little" });
+    const k = "s:" + lat.toFixed(5) + "," + lng.toFixed(5), hit = cache.get(k);
+    if (hit && Date.now() - hit.t < 10 * 60 * 1000) return res.json({ success: true, ...hit.v });
+    const near = await routing.nearestRoad({ lat, lng });
+    const out = near && inBw(near.lat, near.lng) ? { snapped: true, lat: near.lat, lng: near.lng, metres: near.metres, road: near.road } : { snapped: false, lat, lng, metres: 0, road: "" };
+    if (cache.size > 300) cache.clear();
+    cache.set(k, { t: Date.now(), v: out });
+    res.json({ success: true, ...out });
+});
+
 module.exports = router;

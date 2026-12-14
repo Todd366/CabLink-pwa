@@ -1,0 +1,77 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const path = require("path");
+const { request, loadRealBackend } = require("./helpers/mini_express.js");
+const read = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+const json = (b, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => b });
+
+async function session(be, phone) {
+  const call = (method, url, body, token) => request(be.app, { method, url, body, headers: Object.assign({ "x-forwarded-for": "10.3.3." + phone.slice(-2) }, token ? { authorization: "Bearer " + token } : {}) });
+  await call("POST", "/api/auth/register", { name: "Map Tester", phone, pin: "1234" });
+  const l = await call("POST", "/api/auth/login", { phone, pin: "1234" });
+  return { call, token: l.body.token };
+}
+
+test("snap: the pin moves to the nearest drivable road and says which road and how far", async () => {
+  const be = loadRealBackend(path.join(__dirname, ".."));
+  const { call, token } = await session(be, "71600001");
+  globalThis.__cablinkFetch = async url => {
+    if (String(url).includes("/nearest/v1/driving/")) return json({ waypoints: [{ location: [25.9101, -24.6502], distance: 23.4, name: "Julius Nyerere Drive" }] });
+    return json({}, false);
+  };
+  const r = await call("GET", "/api/geo/snap?lat=-24.65&lng=25.91", null, token);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.snapped, true);
+  assert.equal(r.body.metres, 23);
+  assert.equal(r.body.road, "Julius Nyerere Drive");
+  assert.ok(Math.abs(r.body.lat - -24.6502) < 1e-6 && Math.abs(r.body.lng - 25.9101) < 1e-6);
+});
+
+test("snap: if no router answers, the pin is returned unchanged and booking is never blocked", async () => {
+  const be = loadRealBackend(path.join(__dirname, ".."));
+  const { call, token } = await session(be, "71600002");
+  globalThis.__cablinkFetch = async () => { throw new Error("offline"); };
+  const r = await call("GET", "/api/geo/snap?lat=-24.7&lng=25.92", null, token);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.snapped, false);
+  assert.equal(r.body.lat, -24.7); assert.equal(r.body.lng, 25.92);
+});
+
+test("snap: needs a login and refuses points outside Botswana", async () => {
+  const be = loadRealBackend(path.join(__dirname, ".."));
+  const { call, token } = await session(be, "71600003");
+  assert.equal((await call("GET", "/api/geo/snap?lat=-24.65&lng=25.91")).status, 401);
+  assert.equal((await call("GET", "/api/geo/snap?lat=51.5&lng=-0.12", null, token)).status, 400);
+  assert.equal((await call("GET", "/api/geo/snap?lat=abc&lng=25.9", null, token)).status, 400);
+});
+
+test("routing: if the first router is down the next one answers, and a bad host is skipped afterwards", async () => {
+  const be = loadRealBackend(path.join(__dirname, ".."));
+  const routing = require(path.join(be.dir, "backend/geo/routing.js"));
+  routing._clear();
+  const seen = [];
+  globalThis.__cablinkFetch = async url => {
+    seen.push(String(url));
+    if (String(url).startsWith("https://router.project-osrm.org")) throw new Error("demo server down");
+    return json({ routes: [{ distance: 9000, duration: 780, geometry: { coordinates: [[25.9, -24.6], [25.95, -24.65]] } }] });
+  };
+  const r1 = await routing.routeBetween({ lat: -24.6, lng: 25.9 }, { lat: -24.65, lng: 25.95 });
+  assert.equal(r1.source, "osrm"); assert.ok(r1.distanceKm >= 9);
+  assert.ok(seen.some(u => u.startsWith("https://routing.openstreetmap.de/routed-car/route/v1/driving/")));
+  seen.length = 0;
+  await routing.routeBetween({ lat: -24.61, lng: 25.91 }, { lat: -24.66, lng: 25.96 });
+  assert.ok(!seen.some(u => u.startsWith("https://router.project-osrm.org")), "the failed host is not retried straight away");
+});
+
+test("pin screen uses the snapped road point only when it is close, and says what it did", () => {
+  const r = read("app/js/screens/rider.js");
+  assert.ok(/\/geo\/snap\?lat=/.test(r) && /SNAP_MAX_M = 60/.test(r) && /found\.at = onRoad/.test(r));
+  assert.ok(/lat: found\.at\.lat, lng: found\.at\.lng/.test(r));
+});
+
+test("home map shows how sure the phone's location is", () => {
+  const m = read("app/js/map.js"), r = read("app/js/screens/rider.js");
+  assert.ok(/setUser\(lat, lng, accuracy\)/.test(m) && /L\.circle/.test(m));
+  assert.ok(/p\.coords\.accuracy/.test(r));
+});
