@@ -67,6 +67,25 @@ export async function home() {
     // The map, your position and the drivers around you.
     if (store.maps) {
         liveMap(mapBox).then(ctl => {
+            // Landmarks: fetched when the map settles on a new area, zoomed in enough to be useful.
+            let lastAt = null, lmCard = null;
+            const closeCard = () => { if (lmCard) { lmCard.remove(); lmCard = null; } };
+            const pickLandmark = p => {
+                closeCard();
+                const place = { name: p.name, region: t("lm_" + p.type), lat: p.lat, lng: p.lng };
+                lmCard = h("div", { class: "lmcard" }, h("button", { class: "lmx", "aria-label": t("back"), onClick: closeCard }, "\u00d7"),
+                    h("b", null, p.name), h("small", null, t("lm_" + p.type)),
+                    h("div", { class: "lmact" },
+                        h("button", { class: "btn", onClick: () => { closeCard(); pick(place); } }, t("lmGo")),
+                        h("button", { class: "btn ghost", onClick: () => { closeCard(); draft.pickup = place; store.saveDraft(draft); startTask("ride"); } }, t("lmPickup"))));
+                body.append(lmCard);
+            };
+            ctl.onView(v => {
+                if (v.zoom < 14) return;
+                if (lastAt && Math.abs(lastAt.lat - v.lat) < 0.006 && Math.abs(lastAt.lng - v.lng) < 0.006) return;
+                lastAt = { lat: v.lat, lng: v.lng };
+                api("/geo/landmarks?lat=" + v.lat + "&lng=" + v.lng).then(r => ctl.setLandmarks(r.places || [], pickLandmark)).catch(() => {});
+            });
             const here = (lat, lng, acc) => {
                 ctl.setUser(lat, lng, acc);
                 api("/drivers/nearby?lat=" + lat + "&lng=" + lng).then(({ drivers }) => ctl.setDrivers(drivers || [])).catch(() => {});

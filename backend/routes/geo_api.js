@@ -5,6 +5,7 @@ const rateLimiter = require("../services/rate_limiter_service");
 const sec = require("../middleware/security");
 const geo = require("../geo/geo");
 const routing = require("../geo/routing");
+const landmarks = require("../geo/landmarks");
 const PLACES = require("../geo/places.json");
 const { calcFare, ECONOMY, DELIVERY } = require("../pricing/fare");
 const nego = require("../pricing/negotiation");
@@ -99,6 +100,15 @@ router.get("/geo/snap", sec.requireAuth, async (req, res) => {
     if (cache.size > 300) cache.clear();
     cache.set(k, { t: Date.now(), v: out });
     res.json({ success: true, ...out });
+});
+
+// Real places around the map, so a rider can tap a mall, hospital or bus station instead of typing.
+router.get("/geo/landmarks", sec.requireAuth, async (req, res) => {
+    const lat = Number(req.query.lat), lng = Number(req.query.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inBw(lat, lng)) return res.status(400).json({ success: false, error: "Point must be in Botswana" });
+    const lim = await rateLimiter.checkAndRecord({ key: "landmarks:" + (req.account && req.account.id || req.ip), maxAttempts: 30, windowMs: 60 * 1000 });
+    if (!lim.allowed) return res.status(429).json({ success: false, error: "Slow down a little" });
+    res.json({ success: true, places: await landmarks.landmarksNear(lat, lng) });
 });
 
 module.exports = router;

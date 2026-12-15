@@ -367,3 +367,17 @@ button.grab::after { content: ""; position: absolute; left: 2px; right: 2px; top
 .map-off .btn { max-width: 220px; }
 .memon { color: var(--ok); } .memoff { color: var(--muted); }
 .snapnote { display: block; margin-top: 4px; color: var(--green); font-weight: 700; font-size: 12.5px; }
+
+/* alive map: cars, landmarks, route line */
+.mk-car2 svg { display: block; transition: transform .6s ease; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+.mk-lm span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); font-size: 13px; line-height: 1; }
+.mk-lm b { display: none; position: absolute; left: 28px; top: 3px; white-space: nowrap; font: 700 11px/1.2 var(--font); color: var(--ink); text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; pointer-events: none; }
+.zoomed-in .mk-lm b { display: block; }
+.lm-hospital span { background: #fde8e8; color: #b3261e; } .lm-mall span { background: #e3f1f7; } .lm-transport span { background: #e3f3ea; }
+.route-line { animation: routein .9s ease-out both; }
+@keyframes routein { from { opacity: 0; stroke-width: 1px; } }
+.lmcard { position: absolute; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 74px); z-index: 600; background: var(--surface); border-radius: 18px; padding: 14px 16px; box-shadow: var(--shadow-2); animation: rise .3s ease both; }
+.lmcard b { display: block; font-size: 17px; padding-right: 30px; } .lmcard small { color: var(--muted); font-weight: 600; }
+.lmx { position: absolute; right: 8px; top: 6px; border: 0; background: none; font-size: 26px; line-height: 1; color: var(--muted); padding: 6px 10px; cursor: pointer; }
+.lmact { display: grid; grid-template-columns: 1.2fr 1fr; gap: 8px; margin-top: 10px; } .lmact .btn { min-height: 46px; font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { .route-line, .lmcard { animation: none; } .mk-car2 svg { transition: none; } }

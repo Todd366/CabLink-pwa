@@ -46,6 +46,7 @@ const EN = {
     alertsTitle: "Trip alerts", alertsSub: "Counter-offers, messages and driver updates", alertsNo: "Not available", alertsNoSub: "This phone or browser cannot show alerts", alertsBlocked: "Blocked in this phone's settings for CabLink", alertsFail: "Could not change alerts. Try again.",
     resetPin: "Reset PIN", resetPinTitle: "Reset PIN for {name}?", resetPinAsk: "They will get a temporary PIN. Their old PIN stops working. Ask them to change it in Account after they log in.", resetPinDone: "New PIN for {name}", resetPinTemp: "Temporary PIN (shown once)", resetPinTell: "Tell them this PIN in person or by phone. It is not saved anywhere you can read it again.",
     snapExact: "Exact spot, on the road", snapMoved: "Pickup point set on {road}, {m} m from your pin", snapFar: "Nearest road is {m} m away. Your pin is kept as it is.", snapRoad: "the nearest road",
+    lmGo: "Go here", lmPickup: "Pickup here", lm_mall: "Mall", lm_hospital: "Hospital or clinic", lm_transport: "Transport", lm_education: "School or university", lm_market: "Market", lm_police: "Police", lm_hotel: "Hotel",
     quickParcel: "Parcel", parcelShort: "Send an item",
     welcomeTitle: "Rides for every village and town",
     welcomeSub: "Book a trusted driver by phone number. Pay cash. No bank card needed.",

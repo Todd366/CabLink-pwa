@@ -1,6 +1,7 @@
 // Optional maps (Leaflet + OpenStreetMap). Loaded only when someone taps
 // "Show map", so people on weak or expensive data never pay for it.
 // If the library or tiles cannot load, the app keeps working without it.
+import { bearing, metres, easeOut, lerpPoint, matchCars } from "./geomath.js";
 const LEAFLET = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/";
 let loading = null;
 
@@ -21,6 +22,26 @@ export function loadLeaflet() {
 
 const dot = (L, cls, label) => L.divIcon({ className: "mk " + cls, html: "<span>" + (label || "") + "</span>", iconSize: [28, 28], iconAnchor: [14, 14] });
 const GABORONE = [-24.6541, 25.9086];
+const LM_ICON = { mall: "🛍", hospital: "✚", transport: "🚌", education: "🎓", market: "🧺", police: "🛡", hotel: "🛏" };
+const calm = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const carIcon = L => L.divIcon({ className: "mk mk-car2", html: '<svg class="car-arrow" viewBox="0 0 24 24" width="30" height="30"><path d="M12 2.5 20 21l-8-4.2L4 21z" fill="#06502f" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>', iconSize: [30, 30], iconAnchor: [15, 15] });
+
+// Move a car marker smoothly to a new position and turn it to face the way it is going.
+// A jump of more than 2 km, or reduced-motion, just places it.
+function glide(marker, to, ms = 1800) {
+    const from = marker.getLatLng(), a = { lat: from.lat, lng: from.lng }, d = metres(a, to);
+    const arrow = marker.getElement && marker.getElement() && marker.getElement().querySelector(".car-arrow");
+    if (arrow && d >= 3) arrow.style.transform = "rotate(" + Math.round(bearing(a, to)) + "deg)";
+    if (marker._glide) cancelAnimationFrame(marker._glide);
+    if (d < 1 || d > 2000 || calm()) { marker.setLatLng([to.lat, to.lng]); return; }
+    const t0 = performance.now();
+    const step = now => {
+        const k = easeOut((now - t0) / ms), p = lerpPoint(a, to, k);
+        marker.setLatLng([p.lat, p.lng]);
+        marker._glide = k < 1 ? requestAnimationFrame(step) : null;
+    };
+    marker._glide = requestAnimationFrame(step);
+}
 
 async function base(container, { center = GABORONE, zoom = 12, zoomControl = true } = {}) {
     try {
@@ -58,7 +79,9 @@ export async function routeMap(container, { from, to, route } = {}) {
     let line = null, lineKey = "";
     const place = (key, pt, icon) => {
         if (!pt) { if (marks[key]) { marks[key].remove(); delete marks[key]; } return; }
-        if (marks[key]) marks[key].setLatLng([pt.lat, pt.lng]); else marks[key] = L.marker([pt.lat, pt.lng], { icon, interactive: false }).addTo(map);
+        if (marks[key] && key === "car") glide(marks[key], pt);
+        else if (marks[key]) marks[key].setLatLng([pt.lat, pt.lng]);
+        else marks[key] = L.marker([pt.lat, pt.lng], { icon, interactive: false }).addTo(map);
     };
     const fit = () => {
         const pts = Object.values(marks).map(x => x.getLatLng());
@@ -67,12 +90,12 @@ export async function routeMap(container, { from, to, route } = {}) {
         else if (pts.length === 1) map.setView(pts[0], 14);
     };
     const update = ({ from, to, driver, route } = {}) => {
-        place("from", from, dot(L, "mk-a", "A")); place("to", to, dot(L, "mk-b", "B")); place("car", driver, dot(L, "mk-car", "●"));
+        place("from", from, dot(L, "mk-a", "A")); place("to", to, dot(L, "mk-b", "B")); place("car", driver, carIcon(L));
         const k = route && route.length ? route.length + ":" + route[0] + ":" + route[route.length - 1] : "";
         if (k !== lineKey) {
             lineKey = k;
             if (line) { line.remove(); line = null; }
-            if (k) line = L.polyline(route, { color: "#05667f", weight: 5, opacity: .9 }).addTo(map);
+            if (k) line = L.polyline(route, { color: "#05667f", weight: 5, opacity: .9, className: "route-line" }).addTo(map);
             update.fitted = false;
         }
         if (!update.fitted) { fit(); update.fitted = Object.keys(marks).length > 1; }
@@ -100,10 +123,10 @@ export async function pinPicker(container, start, onMove) {
 // Full-screen background map for the passenger home: your position plus nearby drivers.
 export async function liveMap(container) {
     const m = await base(container, { center: GABORONE, zoom: 13, zoomControl: false });
-    if (!m) return { setUser() {}, setDrivers() {}, destroy() {} };
+    if (!m) return { setUser() {}, setDrivers() {}, setLandmarks() {}, onView() {}, destroy() {} };
     const { L, map } = m;
     let me = null, ring = null;
-    const cars = [];
+    const cars = [], lms = [];
     const you = L.divIcon({ className: "mk mk-me", html: "<span></span>", iconSize: [22, 22], iconAnchor: [11, 11] });
     return {
         // accuracy (metres) draws the soft circle: how sure the phone is. Capped so a bad fix does not flood the map.
@@ -115,10 +138,28 @@ export async function liveMap(container) {
             } else if (ring) { ring.remove(); ring = null; }
             map.setView([lat, lng], r > 120 ? 15 : 16);
         },
+        // Cars keep their marker between updates, so they glide and turn instead of blinking to a new spot.
         setDrivers(list) {
-            cars.splice(0).forEach(c => c.remove());
-            list.forEach(d => cars.push(L.marker([d.lat, d.lng], { icon: dot(L, "mk-car", "●"), interactive: false }).addTo(map)));
+            const olds = cars.map(c => c.getLatLng()), news = list.map(d => ({ lat: d.lat, lng: d.lng }));
+            const match = matchCars(olds, news), taken = new Set();
+            const next = [];
+            match.forEach(([i, j]) => {
+                if (j >= 0) { taken.add(j); glide(cars[j], news[i], 2400); next.push(cars[j]); }
+                else next.push(L.marker([news[i].lat, news[i].lng], { icon: carIcon(L), interactive: false }).addTo(map));
+            });
+            cars.forEach((c, j) => { if (!taken.has(j)) c.remove(); });
+            cars.splice(0, cars.length, ...next);
         },
+        // Real places from the server. Tapping one calls onPick(place). Labels show only when zoomed in.
+        setLandmarks(list, onPick) {
+            lms.splice(0).forEach(m => m.remove());
+            list.forEach(p => {
+                const icon = L.divIcon({ className: "mk mk-lm lm-" + p.type, html: "<span>" + LM_ICON[p.type] + "</span><b>" + p.name.replace(/[<>&]/g, "") + "</b>", iconSize: [24, 24], iconAnchor: [12, 12] });
+                lms.push(L.marker([p.lat, p.lng], { icon, keyboard: false }).on("click", () => onPick(p)).addTo(map));
+            });
+        },
+        // Called when the map settles after being moved; gives the centre and zoom. The first call is the current view.
+        onView(cb) { const fire = () => { const c = map.getCenter(); container.classList.toggle("zoomed-in", map.getZoom() >= 16); cb({ lat: c.lat, lng: c.lng, zoom: map.getZoom() }); }; map.on("moveend", fire); fire(); },
         destroy: () => map.remove()
     };
 }
