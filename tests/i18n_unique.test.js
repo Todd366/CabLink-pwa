@@ -22,3 +22,12 @@ test("English translations: every key is defined once (a later duplicate silentl
 test("Setswana translations: every key is defined once", () => {
   assert.deepEqual(dups(block("TN")), []);
 });
+
+test("the language switch is honest: a language with under 80 percent of the texts is labelled partial", async () => {
+  global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  global.navigator = global.navigator || {};
+  const mod = await import(require("url").pathToFileURL(path.join(__dirname, "..", "app/js/i18n.js")).href + "?t=" + Math.random());
+  assert.equal(mod.coverage("en"), 1);
+  const tn = mod.LANGS.find(l => l[0] === "tn")[1];
+  assert.equal(/partial/.test(tn), mod.coverage("tn") < 0.8);
+});

@@ -128,7 +128,13 @@ const TN = {
 };
 
 const DICT = { en: EN, tn: TN };
-export const LANGS = [["en", "English"], ["tn", "Setswana"]];
+// Share of English texts that have a translation in the given language (0 to 1).
+export function coverage(lang) {
+    const base = Object.keys(DICT.en), have = DICT[lang] || {};
+    return base.filter(k => k in have).length / base.length;
+}
+// The switch tells the truth: a language that is mostly still English is labelled partial.
+export const LANGS = [["en", "English"], ["tn", "Setswana" + (coverage("tn") < 0.8 ? " (partial)" : "")]];
 
 export function t(key, vars) {
     const d = DICT[store.lang] || EN;

@@ -24,10 +24,15 @@
 const fs = require("fs");
 const path = require("path");
 
-const MODE = process.env.CABLINK_WALLET_PERSISTENCE || "LOCAL";
+// Same storage rule as accounts, rides and everything else: whatever CABLINK_ACCOUNT_PERSISTENCE says (Supabase in
+// production). Before this, wallets defaulted to a local file, which does not survive on Vercel, so a driver's
+// saved THB wallet was lost. CABLINK_WALLET_PERSISTENCE can still override it.
+const MODE = process.env.CABLINK_WALLET_PERSISTENCE || process.env.CABLINK_ACCOUNT_PERSISTENCE || "LOCAL";
 
 const WALLETS_FILE = path.join(__dirname, "..", "data", "driver_wallets.json");
 const WALLETS_COLLECTION = process.env.CABLINK_WALLET_FIRESTORE_COLLECTION || "cablink_driver_wallets";
+
+const supabase = () => require("../supabase/supabase_adapter");
 
 let firestore = null;
 function getFirestoreAdapter() {
@@ -68,6 +73,11 @@ async function getWallet(driverId) {
         return result.exists ? result.data.wallet : null;
     }
 
+    if (MODE === "SUPABASE") {
+        const result = await supabase().read(WALLETS_COLLECTION, driverId);
+        return result.exists ? result.data.wallet : null;
+    }
+
     const wallets = localLoadWallets();
     const record = wallets.find(w => w.id === driverId);
     return record ? record.wallet : null;
@@ -84,6 +94,11 @@ async function setWallet(driverId, wallet) {
 
     if (MODE === "FIRESTORE") {
         await getFirestoreAdapter().write(WALLETS_COLLECTION, driverId, record);
+        return record;
+    }
+
+    if (MODE === "SUPABASE") {
+        await supabase().write(WALLETS_COLLECTION, driverId, record);
         return record;
     }
 
