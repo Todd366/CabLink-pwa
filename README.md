@@ -1,5 +1,7 @@
 # CabLink
 
+Status: [TESTED]
+
 Ride-hailing for Botswana, part of the BSTM ecosystem. One installable web app (PWA) for riders, drivers and admins, with negotiated fares, trip codes, trip chat and THB rewards on BSC testnet. Rides are paid in cash.
 
 - Front end: plain JavaScript modules in `app/`, no build step. Pages: `index.html` (app), `admin.html`, `track.html`, `legal.html`.
