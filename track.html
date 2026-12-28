@@ -16,8 +16,9 @@ const STEP = { MATCHING: "Finding a driver", DRIVER_ASSIGNED: "Driver is on the 
 let map = null, mapBox = null, stopped = false, timer = null, delay = 8000;
 let notice = null;
 const showNotice = message => {
+  if (!message) { if (notice) notice.remove(); notice = null; return; }
   if (!notice) { notice = h("p", { class: "small muted", role: "status", "aria-live": "polite" }); root.append(notice); }
-  notice.textContent = message || "";
+  notice.textContent = message;
 };
 async function tick() {
   let d;
