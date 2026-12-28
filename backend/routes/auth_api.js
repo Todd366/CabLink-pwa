@@ -24,7 +24,7 @@ router.post("/auth/register", async (req, res) => {
         const account = await auth.register(req.body || {});
         res.json({ success: true, account });
     } catch (error) {
-        res.status(400).json({ success: false, error: error.message });
+        res.status(error.status || 400).json({ success: false, error: error.status === 503 ? "Security service temporarily unavailable" : error.message });
     }
 });
 
@@ -200,8 +200,8 @@ router.post("/admin/reset-pin", async (req, res) => {
         const account = await auth.resetPin(phone, newPin);
         res.json({ success: true, account: { name: account.name, role: account.role } });
     } catch (error) {
-        const code = /not found/i.test(error.message) ? 404 : 400;
-        res.status(code).json({ success: false, error: error.message });
+        const code = error.status || (/not found/i.test(error.message) ? 404 : 400);
+        res.status(code).json({ success: false, error: error.status === 503 ? "Security service temporarily unavailable" : error.message });
     }
 });
 
