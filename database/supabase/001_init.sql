@@ -146,3 +146,17 @@ $$;
 
 revoke all on function cablink_rate_limit_consume(text, integer, bigint) from public;
 grant execute on function cablink_rate_limit_consume(text, integer, bigint) to service_role;
+
+
+-- Readiness probe: verifies the atomic limiter migration is installed.
+create or replace function cablink_rate_limit_health()
+returns boolean
+language sql
+stable
+as $$
+  select to_regclass('public.cablink_store') is not null
+     and to_regprocedure('public.cablink_rate_limit_consume(text,integer,bigint)') is not null;
+$$;
+
+revoke all on function cablink_rate_limit_health() from public;
+grant execute on function cablink_rate_limit_health() to service_role;
