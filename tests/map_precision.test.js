@@ -86,8 +86,9 @@ test("live map can follow an initial location, refresh markers without recenteri
   assert.ok(/mapRefresh = setInterval/.test(r) && /clearInterval\(mapRefresh\)/.test(r));
 });
 
-test("map library failures offer an in-place retry rather than forcing a full page reload", () => {
+test("map library failure is non-blocking and does not force a full-page reload", () => {
   const m = read("app/js/map.js");
-  assert.ok(/Try the map again/.test(m));
-  assert.ok(!/again\.onclick = \(\) => location\.reload\(\)/.test(m));
+  assert.ok(/Map unavailable right now/.test(m));
+  assert.ok(/Search or enter an address to continue without it/.test(m));
+  assert.ok(!/location\.reload\(\)/.test(m));
 });
