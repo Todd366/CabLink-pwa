@@ -21,7 +21,13 @@ function shutdown(signal) {
     forceExit.unref();
 
     if (typeof server.closeIdleConnections === "function") server.closeIdleConnections();
-    server.close(error => {
+    server.close(async error => {
+        try {
+            await require("./firebase/firestore_adapter").close();
+        } catch (closeError) {
+            console.error("CabLink database connection close failed:", closeError.message);
+            process.exitCode = 1;
+        }
         clearTimeout(forceExit);
         if (error) {
             console.error("CabLink HTTP server close failed:", error.message);
