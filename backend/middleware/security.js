@@ -100,6 +100,27 @@ function fail(res, status, error) {
     return res.status(status).json({ success: false, error });
 }
 
+function validateJsonBody(req, res, next) {
+    if (!["POST", "PUT", "PATCH"].includes(req.method) || req.body === undefined || req.body === null) return next();
+    const invalid = (value, depth = 0) => {
+        if (depth > 8) return true;
+        if (typeof value === "string") return value.length > 10000;
+        if (typeof value === "number") return !Number.isFinite(value);
+        if (value === null || typeof value === "boolean") return false;
+        if (Array.isArray(value)) return value.length > 1000 || value.some(item => invalid(item, depth + 1));
+        if (typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype) return true;
+        const entries = Object.entries(value);
+        if (entries.length > 100) return true;
+        return entries.some(([key, item]) =>
+            key.length > 100 || ["__proto__", "prototype", "constructor"].includes(key) || invalid(item, depth + 1)
+        );
+    };
+    if (Array.isArray(req.body) || typeof req.body !== "object" || Object.getPrototypeOf(req.body) !== Object.prototype || invalid(req.body)) {
+        return fail(res, 400, "Request body must be a valid JSON object with supported field sizes");
+    }
+    next();
+}
+
 async function requireAuth(req, res, next) {
     if (req.account === undefined) {
         try { req.account = await auth.accountFromRequest(req); } catch (e) { req.account = null; }
@@ -172,6 +193,6 @@ function errorHandler(err, req, res, next) {
 
 module.exports = {
     IS_PROD, safeEqual, adminKeyValid, requestId, requestResponseLog, securityHeaders, cors,
-    attachAccount, requireAuth, requireRole, requireAdmin, limit, selfOrAdmin,
+    attachAccount, validateJsonBody, requireAuth, requireRole, requireAdmin, limit, selfOrAdmin,
     notFound, errorHandler
 };
