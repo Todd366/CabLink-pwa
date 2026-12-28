@@ -48,3 +48,12 @@ test("public trip tracking retries transient network failures and disposes its m
   assert.ok(/pagehide/.test(track) && /map\.destroy\(\)/.test(track), "map resources must be released when the page exits");
   assert.ok(/e\.status === 404 \|\| e\.status === 410/.test(track), "invalid or expired links must stop retrying");
 });
+
+
+test("standalone admin dashboard uses safe DOM text rendering and reports authorization failures", () => {
+  const admin = read("admin.html");
+  assert.ok(/textContent = value/.test(admin), "account and application fields must be inserted as text");
+  assert.ok(/dataset\.applicationId/.test(admin) && /encodeURIComponent\(id\)/.test(admin), "review actions must not interpolate record IDs into inline JavaScript");
+  assert.ok(/role: 'status'|role="status"/.test(admin) && /Admin access denied/.test(admin));
+  assert.ok(!/onclick="review\(/.test(admin), "review actions must use delegated event listeners");
+});
