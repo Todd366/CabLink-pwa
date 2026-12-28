@@ -13,9 +13,11 @@ test("old map cache is purged by renaming it", () => {
   assert.ok(/k !== MAP_CACHE/.test(sw));
   assert.ok(!/"cablink-maps"/.test(sw), "the old cache name is gone");
 });
-test("the map offers a retry when it cannot load", () => {
+test("the map fails gracefully when it cannot load", () => {
   const map = fs.readFileSync(path.join(__dirname, "..", "app/js/map.js"), "utf8");
-  assert.ok(/Try the map again/.test(map));
+  assert.ok(/Map unavailable right now/.test(map));
+  assert.ok(/Search or enter an address to continue without it/.test(map));
+  assert.ok(!/location\\.reload\\(\\)/.test(map));
 });
 test("driver screens hide an unknown distance and word delivery payment for a customer", () => {
   const d = fs.readFileSync(path.join(__dirname, "..", "app/js/screens/driver.js"), "utf8");
