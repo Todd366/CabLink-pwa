@@ -66,6 +66,30 @@ async function requireAdmin(req, res, next) {
     return res.status(401).json({ success: false, error: "Admin access required" });
 }
 
+// PIN recovery is a high-impact account takeover operation. Unlike
+// routine administration, it must always require the raw bootstrap key;
+// an ADMIN session alone is deliberately insufficient.
+async function requireAdminKey(req, res, next) {
+    let limit;
+    try {
+        limit = await rateLimiter.checkAndRecord({
+            key: "admin-key:" + req.ip,
+            maxAttempts: 10,
+            windowMs: 15 * 60 * 1000
+        });
+    } catch (error) {
+        console.error("[ADMIN_AUTH] key rate limiter unavailable:", error);
+        return res.status(503).json({ success: false, error: "Admin authentication is temporarily unavailable" });
+    }
+    if (!limit.allowed) {
+        return res.status(429).json({ success: false, error: "Too many attempts — try again later" });
+    }
+    if (!adminKeyValid(req)) {
+        return res.status(401).json({ success: false, error: "Admin key required" });
+    }
+    return next();
+}
+
 router.get("/drivers/application-status", sec.requireAuth, async (req, res) => {
     try {
         const phone = String(req.account.phone || "").replace(/[^\d+]/g, "");
@@ -138,7 +162,7 @@ router.get("/admin/accounts", requireAdmin, async (req, res) => {
 // For a rider or driver who is locked out (no SMS provider yet). Makes a random 6-digit temporary PIN, shows
 // it once to the admin, who passes it on; the person then changes it in Account. Admin accounts cannot be
 // reset this way, so one admin cannot take over another; those need the raw ADMIN_KEY.
-router.post("/admin/accounts/:id/reset-pin", requireAdmin, async (req, res) => {
+router.post("/admin/accounts/:id/reset-pin", requireAdminKey, async (req, res) => {
     try {
         const accounts = await auth.allAccounts();
         const target = accounts.find(a => a.id === req.params.id);
