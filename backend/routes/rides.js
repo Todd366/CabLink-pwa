@@ -25,6 +25,28 @@ const geo = require("../geo/geo");
 const rules = require("../services/ride_rules");
 const rideRelease = require("../services/ride_release");
 
+// A role alone is not sufficient to operate a vehicle. Enforce the
+// independently reviewed vehicle record at every driver-only ride action.
+async function requireVerifiedDriver(req, res, next) {
+    try {
+        const vehicle = await vehicleService.getVehicleByAccountId(req.account.id);
+        if (!vehicle || vehicle.verificationStatus !== "VERIFIED") {
+            return res.status(403).json({
+                success: false,
+                error: "A verified vehicle is required before you can perform driver trips"
+            });
+        }
+        req.driverVehicle = vehicle;
+        return next();
+    } catch (error) {
+        console.error("[DRIVER_VEHICLE_GATE] verification lookup unavailable:", error);
+        return res.status(503).json({
+            success: false,
+            error: "Driver vehicle verification is temporarily unavailable"
+        });
+    }
+}
+
 const STALE_MS = 45 * 60 * 1000;
 
 // A request nobody accepted within 45 minutes is closed automatically,
@@ -347,7 +369,7 @@ async function oneJobAtATime(req, res, next) {
     next();
 }
 
-router.patch("/:id/accept", sec.requireRole("APPROVED_DRIVER"), oneJobAtATime, (req, res, next) => {
+router.patch("/:id/accept", sec.requireRole("APPROVED_DRIVER"), requireVerifiedDriver, oneJobAtATime, (req, res, next) => {
     req.body = Object.assign({}, req.body, { driverId: req.account.id, driverName: req.account.name });
     next();
 }, async (req, res) => {
@@ -462,7 +484,7 @@ router.patch("/:id/accept", sec.requireRole("APPROVED_DRIVER"), oneJobAtATime, (
 // ============================================================
 const negotiable = r => r && r.status === "MATCHING" && r.taskType !== "delivery" && !rules.isStale(r);
 
-router.post("/:id/counter", sec.requireRole("APPROVED_DRIVER"), sec.limit("ride-counter", 20, 10 * 60 * 1000), oneJobAtATime, async (req, res) => {
+router.post("/:id/counter", sec.requireRole("APPROVED_DRIVER"), requireVerifiedDriver, sec.limit("ride-counter", 20, 10 * 60 * 1000), oneJobAtATime, async (req, res) => {
     try {
         const r = await rideEngine.getRide(req.params.id);
         if (!negotiable(r)) return res.status(409).json({ success: false, error: "This request can no longer be negotiated" });
