@@ -28,7 +28,7 @@ export function welcome() {
                     h("div", null, h("small", null, t("exCounter")), h("b", null, "P52")),
                     h("span", { class: "dealarrow" }),
                     h("div", { class: "ok" }, h("small", null, t("exAgree")), h("b", null, "P48"))))),
-        h("main", { class: "page" }, h("ul", { class: "values" },
+        h("main", { class: "page", tabindex: "0" }, h("ul", { class: "values" },
             value.map(([ic, a, b]) => h("li", null, h("span", { class: "lead" }, icon(ic)), h("div", null, h("b", null, t(a)), h("small", null, t(b))))))),
         h("div", { class: "actions" },
             h("button", { class: "btn go", onClick: () => choose("rider") }, t("getRide")),
