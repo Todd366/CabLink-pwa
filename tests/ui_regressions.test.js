@@ -124,3 +124,12 @@ test("vehicle admin updates reject unknown and invalid fields with explicit clie
   assert.ok(/error\.message === "Vehicle not found"/.test(routes));
   assert.ok(/Unable to update vehicle record/.test(routes));
 });
+
+
+test("driver online control stays disabled until verified vehicle status is confirmed", () => {
+  const driver = read("app/js/screens/driver.js");
+  assert.ok(/vehicleCheckComplete = false/.test(driver));
+  assert.ok(/toggle\.disabled = !online && \(!vehicleCheckComplete \|\| !vehicleVerified\)/.test(driver));
+  assert.ok(/A verified vehicle is required before going online/.test(driver));
+  assert.ok(/vehicleCheckComplete = true;\s*vehicleVerified = false/.test(driver), "failed eligibility lookups must not enable the control");
+});
