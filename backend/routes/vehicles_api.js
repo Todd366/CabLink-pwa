@@ -57,7 +57,7 @@ router.get("/vehicles/mine", async (req, res) => {
         const vehicle = await vehicles.getVehicleByAccountId(account.id);
         res.json({ success: true, vehicle: vehicle || null });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to process vehicle request" });
     }
 });
 
@@ -68,7 +68,7 @@ router.get("/admin/vehicles", requireAdmin, async (req, res) => {
             vehicles: await vehicles.listVehicles(req.query.status)
         });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to process vehicle request" });
     }
 });
 
@@ -81,7 +81,7 @@ router.patch("/admin/vehicles/:id", requireAdmin, async (req, res) => {
         );
         res.json({ success: true, vehicle: updated });
     } catch (error) {
-        res.status(404).json({ success: false, error: error.message });
+        res.status(404).json({ success: false, error: "Vehicle record was not found" });
     }
 });
 
