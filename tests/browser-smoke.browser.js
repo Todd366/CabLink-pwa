@@ -68,8 +68,8 @@ test("browser smoke: load, keyboard, responsive layouts, registration, export an
         await page.getByLabel(/^pin$/i).fill("1234");
         await page.getByLabel(/repeat pin/i).fill("1234");
         await page.getByRole("button", { name: /create account|register/i }).click();
-        await page.getByRole("link", { name: /account/i }).waitFor({ timeout: 15000 });
-        await page.getByRole("link", { name: /account/i }).click();
+        await page.locator('.tabs a[href="#/account"]').waitFor({ timeout: 15000 });
+        await page.locator('.tabs a[href="#/account"]').click();
         await page.getByRole("button", { name: /download my data/i }).waitFor();
         await accessibility("account");
 
@@ -84,7 +84,7 @@ test("browser smoke: load, keyboard, responsive layouts, registration, export an
         await page.getByLabel(/phone/i).fill("71123456");
         await page.getByLabel(/^pin$/i).fill("1234");
         await page.getByRole("button", { name: /^login$/i }).click();
-        await page.getByRole("link", { name: /account/i }).waitFor({ timeout: 15000 });
+        await page.locator('.tabs a[href="#/account"]').waitFor({ timeout: 15000 });
 
         const localLinks = await page.locator('a[href^="/"]').evaluateAll(links => links.map(a => a.getAttribute("href")));
         for (const href of localLinks) {
