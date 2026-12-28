@@ -2,6 +2,9 @@ name: tests
 on: [push, pull_request]
 permissions:
   contents: write
+concurrency:
+  group: cablink-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -22,6 +25,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add package.json package-lock.json
             git commit -m "Apply compatible dependency security updates"
+            git pull --rebase origin main
             git push
           fi
       - run: npm audit --audit-level=high
