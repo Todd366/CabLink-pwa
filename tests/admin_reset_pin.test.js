@@ -18,15 +18,15 @@ test("admin can reset a rider's PIN: temporary PIN works once, old PIN stops, no
 
   const lockedId = locked.body.account.id, otherId = other.body.account.id;
   assert.ok([401, 403].includes((await call("POST", "/api/admin/accounts/" + lockedId + "/reset-pin", {}, locked.body.token)).status), "a rider cannot");
-  const r = await call("POST", "/api/admin/accounts/" + lockedId + "/reset-pin", {}, bossToken);
+  const r = await call("POST", "/api/admin/accounts/" + lockedId + "/reset-pin", {}, bossToken, { "x-admin-key": "e2e-admin-key-0123456789" });
   assert.equal(r.status, 200);
   assert.match(r.body.pin, /^\d{6}$/);
   assert.equal((await login("71700001", "1234")).status, 401, "old PIN stops working");
   assert.equal((await login("71700001", r.body.pin)).status, 200, "temporary PIN works");
 
-  const protectedReset = await call("POST", "/api/admin/accounts/" + otherId + "/reset-pin", {}, bossToken);
+  const protectedReset = await call("POST", "/api/admin/accounts/" + otherId + "/reset-pin", {}, bossToken, { "x-admin-key": "e2e-admin-key-0123456789" });
   assert.equal(protectedReset.status, 403, "one admin cannot take over another");
-  assert.equal((await call("POST", "/api/admin/accounts/NOPE/reset-pin", {}, bossToken)).status, 404);
+  assert.equal((await call("POST", "/api/admin/accounts/NOPE/reset-pin", {}, bossToken, { "x-admin-key": "e2e-admin-key-0123456789" })).status, 404);
 });
 
 test("admin People tab has a Reset PIN button for everyone except admins", () => {
