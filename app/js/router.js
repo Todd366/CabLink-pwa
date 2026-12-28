@@ -18,16 +18,23 @@ export async function render() {
     const my = ++token;
     const path = current().split("?")[0];
     if (dispose) { try { dispose(); } catch (e) { /* ignore */ } dispose = null; }
+    const root = document.getElementById("app");
+    if (root) root.replaceChildren(h("div", { class: "page", role: "status", "aria-live": "polite", "aria-busy": "true" }, h("div", { class: "busy" }, h("span", { class: "dot" }), "Loading CabLink…")));
     for (const r of routes) {
         const m = path.match(r.re);
         if (!m) continue;
         const params = {};
         r.keys.forEach((k, i) => params[k] = decodeURIComponent(m[i + 1]));
         let view;
-        try { view = await r.handler(params); } catch (e) { view = { el: h("div", { class: "page" }, h("h1", null, "Something went wrong"), h("p", { class: "muted" }, e.message)) }; }
+        try { view = await r.handler(params); } catch (e) {
+            view = { el: h("main", { class: "page", role: "alert" },
+                h("h1", null, "Unable to load this screen"),
+                h("p", { class: "muted" }, "Check your connection and try again."),
+                h("button", { class: "btn", onClick: () => render() }, "Try again")) };
+        }
         if (my !== token || !view) { if (view && view.dispose) view.dispose(); return; }
         dispose = view.dispose || null;
-        const root = document.getElementById("app");
+        if (!root) return;
         root.replaceChildren(view.el);
         const focus = view.el.querySelector("[autofocus], h1, h2");
         if (focus) { if (!focus.hasAttribute("tabindex")) focus.setAttribute("tabindex", "-1"); focus.focus({ preventScroll: true }); }
