@@ -28,7 +28,7 @@ router.get("/driver/:id/wallet", sec.selfOrAdmin("id"), async (req, res) => {
             wallet
         });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to process wallet request" });
     }
 });
 
@@ -66,7 +66,7 @@ router.post("/driver/:id/wallet", sec.limit("wallet-pin", 5, 15 * 60 * 1000), se
             wallet: validWallet
         });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to process wallet request" });
     }
 });
 
