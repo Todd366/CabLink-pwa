@@ -45,9 +45,14 @@ export function chatSheet(rideId, side) {
     });
     send.onclick = submit;
     input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
-    const close = openSheet(h("h2", null, t("message")), list, h("div", { class: "chatrow" }, input, send));
+    const closeSheet = openSheet(h("h2", null, t("message")), list, h("div", { class: "chatrow" }, input, send));
     load(); timer = setInterval(load, 4000);
-    return close;
+    return () => {
+        if (!list.isConnected) return;
+        clearInterval(timer);
+        timer = null;
+        closeSheet();
+    };
 }
 export const ticket = (amount, lines) => h("div", { class: "ticket", role: "group", "aria-label": t("estimate") },
     h("div", { class: "amt" }, money(amount)),
