@@ -21,7 +21,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const MODE = process.env.CABLINK_VEHICLE_PERSISTENCE || "LOCAL";
+const MODE = process.env.CABLINK_VEHICLE_PERSISTENCE || process.env.CABLINK_ACCOUNT_PERSISTENCE || "LOCAL";
 const COLLECTION = process.env.CABLINK_VEHICLE_FIRESTORE_COLLECTION || "cablink_vehicles";
 const LOCAL_FILE = path.join(__dirname, "..", "data", "vehicles.json");
 
