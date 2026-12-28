@@ -55,7 +55,7 @@ router.post("/incidents", require("../middleware/security").requireAuth, require
 
         res.json({ success: true, incident });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to process safety request" });
     }
 });
 
@@ -71,7 +71,7 @@ router.get("/incidents/mine", async (req, res) => {
         const mine = await incidents.listIncidentsForAccount(account.id);
         res.json({ success: true, incidents: mine });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to process safety request" });
     }
 });
 
@@ -83,7 +83,7 @@ router.get("/admin/incidents", requireAdmin, async (req, res) => {
         const all = await incidents.listIncidents();
         res.json({ success: true, incidents: all });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to process safety request" });
     }
 });
 
@@ -102,7 +102,7 @@ router.patch("/admin/incidents/:id", requireAdmin, async (req, res) => {
         }
         res.json({ success: true, incident: updated });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to process safety request" });
     }
 });
 
@@ -115,7 +115,7 @@ router.get("/admin/insights", requireAdmin, async (req, res) => {
         const insights = await insightsService.computeInsights();
         res.json({ success: true, insights });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to process safety request" });
     }
 });
 
