@@ -169,15 +169,34 @@ async function loadInsights(){
   try{
     const r = await api('/api/admin/insights');
     const i = r.insights || {};
-    if(!i.hasEnoughData){ box.textContent = 'Not enough rides yet (' + (i.sampleSize||0) + ' of ' + (i.minSampleSize||'?') + ') for reliable patterns.'; return; }
-    const list = a => (a||[]).map(x => escapeHtml(x.location||x.hour) + ' (' + escapeHtml(x.count||x.requests) + ')').join(', ') || '-';
-    box.innerHTML = 'Rides: ' + escapeHtml(i.totalRides) + ' · completed ' + escapeHtml(i.completionRatePercent) + '% · avg accept ' + escapeHtml(i.avgAcceptanceSeconds==null?'-':i.avgAcceptanceSeconds+'s') + ' · incidents ' + escapeHtml(i.totalIncidents)
-      + '<br>Top pickups: ' + list(i.topPickups) + '<br>Top dropoffs: ' + list(i.topDropoffs) + '<br>Peak hours: ' + list((i.peakHours||[]).map(p => ({location: p.hour + ':00', count: p.requests})));
+    box.replaceChildren();
+    if(!i.hasEnoughData){
+      box.textContent = 'Not enough rides yet (' + (i.sampleSize || 0) + ' of ' + (i.minSampleSize || '?') + ') for reliable patterns.';
+      return;
+    }
+    const metric = 'Rides: ' + (Number(i.totalRides) || 0) +
+      ' · completed ' + (Number(i.completionRatePercent) || 0) + '%' +
+      ' · avg accept ' + (i.avgAcceptanceSeconds == null ? '—' : (Number(i.avgAcceptanceSeconds) || 0) + 's') +
+      ' · incidents ' + (Number(i.totalIncidents) || 0);
+    const line = (label, values) => {
+      const p = document.createElement('p');
+      p.className = 'sub';
+      const strong = document.createElement('strong');
+      strong.textContent = label + ': ';
+      p.append(strong, (values || []).map(x => {
+        const location = String(x.location ?? x.hour ?? '—');
+        const count = Number(x.count ?? x.requests);
+        return location + ' (' + (Number.isFinite(count) ? count : '—') + ')';
+      }).join(', ') || '—');
+      box.append(p);
+    };
+    const summary = document.createElement('p');
+    summary.textContent = metric;
+    box.append(summary);
+    line('Top pickups', i.topPickups);
+    line('Top dropoffs', i.topDropoffs);
+    line('Peak hours', (i.peakHours || []).map(p => ({ location: String(p.hour) + ':00', count: p.requests })));
   }catch(e){ box.textContent = 'Insights unavailable.'; }
-}
-
-function escapeHtml(s){
-  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 </script>
 </body>
