@@ -141,6 +141,13 @@ async function list(collection) {
     return (data || []).map(row => row.data);
 }
 
+// Verify the production rate-limit migration is installed and callable.
+async function rateLimitReady() {
+    const { data, error } = await db().rpc("cablink_rate_limit_health");
+    if (error) throw new Error("Supabase rate-limit health check failed: " + error.message);
+    return data === true;
+}
+
 // Atomically consume a rate-limit slot using a Postgres row lock.
 async function consumeRateLimit(key, maxAttempts, windowMs) {
     const { data, error } = await db().rpc("cablink_rate_limit_consume", {
@@ -272,6 +279,7 @@ module.exports = {
     acceptDocument,
     writeIfStatus,
     ledgerMerge,
+    rateLimitReady,
     consumeRateLimit,
     status
 };
