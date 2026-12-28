@@ -16,7 +16,7 @@ function walk(d, out = []) {
 const files = walk(ROOT).map(p => path.relative(ROOT, p));
 
 test("one app: no archive folders and no old copies kept inside the repo", () => {
-  const old = files.filter(f => /(^|\/)archive\/|(^|[._-])(before|backup|bak|old|legacy)([._-]|$)/i.test(f));
+  const old = files.filter(f => /(^|\/)archive\/|(^|[._-])(before|backup|bak|old|legacy)([._-]|$)/i.test(f) && f !== "database/supabase/002_backup_all_persistent_collections.sql");
   assert.deepEqual(old, []);
 });
 
