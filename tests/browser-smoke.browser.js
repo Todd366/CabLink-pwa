@@ -66,7 +66,7 @@ test("browser smoke: load, keyboard, responsive layouts, registration, export an
         await page.getByLabel(/name/i).fill("Browser Test Rider");
         await page.getByLabel(/phone/i).fill("71123456");
         await page.getByLabel(/^pin$/i).fill("1234");
-        await page.getByLabel(/confirm/i).fill("1234");
+        await page.getByLabel(/repeat pin/i).fill("1234");
         await page.getByRole("button", { name: /create account|register/i }).click();
         await page.getByRole("link", { name: /account/i }).waitFor({ timeout: 15000 });
         await page.getByRole("link", { name: /account/i }).click();
