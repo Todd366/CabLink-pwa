@@ -13,7 +13,7 @@ export function screen({ title, back, body, actions, tabs, right, cls }) {
     const el = h("div", { class: "screen" },
         top || null,
         h("div", { id: "net" }),
-        h("main", { class: "page" + (cls ? " " + cls : "") }, body),
+        h("main", { class: "page" + (cls ? " " + cls : ""), tabindex: "0" }, body),
         actions ? h("div", { class: "actions" }, actions) : null,
         tabs ? tabBar(tabs) : null);
     return el;
