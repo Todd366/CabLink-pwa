@@ -36,7 +36,11 @@ export function chatSheet(rideId, side) {
     };
     const load = async () => {
         if (!list.isConnected) { clearInterval(timer); return; }
-        try { const r = await api("/rides/" + encodeURIComponent(rideId) + "/messages"); live = r.live; render(r.messages || []); input.disabled = send.disabled = !live; if (!live) input.placeholder = t("chatClosed"); } catch (e) { /* keep what we have */ }
+        try {
+            const r = await api("/rides/" + encodeURIComponent(rideId) + "/messages");
+            if (!list.isConnected) { clearInterval(timer); timer = null; return; }
+            live = r.live; render(r.messages || []); input.disabled = send.disabled = !live; if (!live) input.placeholder = t("chatClosed");
+        } catch (e) { /* keep what we have */ }
     };
     const submit = () => busy(send, async () => {
         const text = input.value.trim(); if (!text || !live) return;
