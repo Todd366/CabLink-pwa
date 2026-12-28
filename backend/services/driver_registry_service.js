@@ -24,7 +24,7 @@ const { newId } = require("../util/ids");
 const fs = require("fs");
 const path = require("path");
 
-const MODE = process.env.CABLINK_DRIVER_PERSISTENCE || "LOCAL";
+const MODE = process.env.CABLINK_DRIVER_PERSISTENCE || process.env.CABLINK_ACCOUNT_PERSISTENCE || "LOCAL";
 
 const DATA_DIR = path.join(__dirname, "..", "data");
 const FILE = path.join(DATA_DIR, "drivers_online.json");
