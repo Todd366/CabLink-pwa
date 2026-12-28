@@ -101,3 +101,15 @@ test("driver approval is retry-safe and does not hide partial failures", () => {
   assert.ok(/"VEH-" \+ String\(applicationId\)/.test(vehicle), "vehicle identity must remain stable across approval retries");
   assert.ok(/error\.status === 409/.test(routes) && /Unable to complete driver approval/.test(routes), "review conflicts and dependency failures need distinct HTTP responses");
 });
+
+
+test("driver online and ride actions require an independently verified vehicle", () => {
+  const online = read("backend/routes/driver_online_api.js");
+  const rides = read("backend/routes/rides.js");
+  assert.ok(/const vehicle = await vehicles\.getVehicleByAccountId\(driver\.id\)/.test(online));
+  assert.ok(/vehicle\.verificationStatus !== "VERIFIED"/.test(online));
+  assert.ok(/async function requireVerifiedDriver\(/.test(rides));
+  assert.ok(/vehicle\.verificationStatus !== "VERIFIED"/.test(rides));
+  assert.ok(/sec\.requireRole\("APPROVED_DRIVER"\), requireVerifiedDriver/.test(rides), "driver-only ride endpoints must apply the vehicle gate");
+  assert.ok(/Driver vehicle verification is temporarily unavailable/.test(rides), "verification store outages must fail closed");
+});
