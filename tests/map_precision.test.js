@@ -101,3 +101,8 @@ test("live rider and driver trip maps cannot recreate timers or map instances af
   assert.ok(/mapGeneration\+\+/.test(d));
   assert.ok(/gone = true; stop\(\); stopMap\(\)/.test(d));
 });
+
+test("map recenter control is absent when the rider disables maps", () => {
+  const r = read("app/js/screens/rider.js");
+  assert.ok(/if \(store\.maps\) \{\s*body\.append\(locateButton\)/.test(r));
+});
