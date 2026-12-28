@@ -45,7 +45,7 @@ Do not deploy to Vercel as part of this review. Do not introduce a new branch un
 
 - A public-error sanitizer regular-expression defect was found by CI in commit 79c6ea9 and corrected in 0769793. Confirm the fix and run all tests.
 - The latest prior CI failure was in backend/middleware/security.js; the module could not load, causing the security test file to fail. The failure was not a product-wide 28-test logic failure; 28 was the aggregate count from the test runner's file-level failure cascade.
-- The Chromium/axe browser suite had not yet completed successfully when this handover was authored.
+- Frontend/map lifecycle polish was committed through 8ad2cc6. The GitHub Actions run 52324991482 passed, including Node tests, dependency audit, Chromium browser smoke, responsive widths, keyboard focus and axe WCAG 2.1 AA checks. The browser suite does not replace real-device GPS/map-tile/provider testing.
 - Supabase daily backups were observed in the same project, with 14-day retention. A temporary same-project reconstruction is not a staging restore.
 - No independent off-site backup was verified.
 - No durable business audit trail for every sensitive state change was verified.
@@ -57,7 +57,7 @@ Do not deploy to Vercel as part of this review. Do not introduce a new branch un
 
 These are starting hypotheses, not final findings. Re-check the actual current main branch before relying on any item.
 
-## Required output
+## Latest frontend/map work to inspect\n\n- `app/css/app.css`: interaction states, focus visibility, responsive/safe-area polish and map control styling.\n- `app/js/map.js`: live marker validation, first-fix centering, non-blocking map failure fallback, viewport unsubscribe, explicit locate and resource teardown.\n- `app/js/screens/rider.js`: rider home map viewport refresh, geolocation watch cleanup, stale-response sequence guards, recenter control, and rider pin/live-trip map generation guards.\n- `app/js/screens/driver.js`: driver job map generation guards and polling teardown.\n- `tests/map_precision.test.js`: map lifecycle regression coverage.\n- `tests/browser-smoke.browser.js`: explicit Playwright context, accessibility and user-flow checks.\n\n## Required output
 
 Return three separate lists:
 
