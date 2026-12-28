@@ -24,3 +24,27 @@ test("backend loads without errors", () => {
     process.env.VERCEL = "1";
     try { assert.doesNotThrow(() => require("../api/index.js")); } finally { Module._load = orig; }
 });
+
+
+test("handles 12 simultaneous authenticated users without request failures", async () => {
+    const path = require("path");
+    const { request, loadRealBackend } = require("./helpers/mini_express.js");
+    const be = loadRealBackend(path.join(__dirname, ".."));
+    const users = [];
+    for (let i = 0; i < 12; i++) {
+        const phone = "71" + String(300000 + i);
+        const reg = await request(be.app, { method: "POST", url: "/api/auth/register", body: { name: "Load User " + i, phone, pin: "1234" }, ip: "10.20.0." + (i + 1) });
+        assert.equal(reg.status, 200);
+        const login = await request(be.app, { method: "POST", url: "/api/auth/login", body: { phone, pin: "1234" }, ip: "10.20.0." + (i + 1) });
+        assert.equal(login.status, 200);
+        users.push({ token: login.body.token, id: login.body.account.id });
+    }
+    const responses = await Promise.all(users.map(user => request(be.app, {
+        method: "GET",
+        url: "/api/auth/me",
+        headers: { authorization: "Bearer " + user.token },
+        ip: "10.20.1.1"
+    })));
+    assert.equal(responses.length, 12);
+    assert.ok(responses.every((response, index) => response.status === 200 && response.body.account.id === users[index].id));
+});
