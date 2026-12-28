@@ -27,7 +27,7 @@ export async function render() {
         r.keys.forEach((k, i) => params[k] = decodeURIComponent(m[i + 1]));
         let view;
         try { view = await r.handler(params); } catch (e) {
-            view = { el: h("main", { class: "page", role: "alert" },
+            view = { el: h("main", { class: "page", role: "alert", tabindex: "0" },
                 h("h1", null, "Unable to load this screen"),
                 h("p", { class: "muted" }, "Check your connection and try again."),
                 h("button", { class: "btn", onClick: () => render() }, "Try again")) };
