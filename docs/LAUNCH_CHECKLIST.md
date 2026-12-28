@@ -1,28 +1,72 @@
-# CabLink launch checklist
+# CabLink release and pilot readiness checklist
 
-"Launch" means two different things. Do the first before the second.
+**Current classification: engineering handover candidate — not cleared for public launch.**
 
-## A. Controlled pilot (20-50 people you know) - ready now
-- [x] Rider, driver and admin journeys work end to end on real data (tests/e2e.test.js)
-- [x] Server authorises every action; fares, fees and rewards are calculated on the server
-- [x] Driver approval + vehicle verification; one ride per rider, one job per driver
-- [x] Push alerts configured; sound + keep-awake fallback; Digital Mall deliveries reach drivers (a real Mall order was driven end to end on a phone on 5 Dec 2026)
-- [x] Fee ledger, pilot dashboard, app-error reports, announcements, help and SOS
-- [ ] YOU: set SUPPORT_PHONE and SUPPORT_WHATSAPP in Vercel (shown in Help and SOS)
-- [ ] YOU: phone every driver applicant, check licence + vehicle permit + insurance, then approve
-- [ ] YOU: take 3-4 real routes and compare the app fare with local taxi prices; adjust FUEL_PRICE_BWP or tell me the gap
-- [ ] YOU: run 10 real rides with 2-3 drivers; read the admin "App errors" tab afterwards
-- [ ] YOU: test on a Huawei phone: does a push arrive with the app closed?
+A checked item means evidence exists in source, tests or the named infrastructure record. It does not prove that the current production deployment contains the latest source.
 
-## B. Public launch - what is still missing
-| Item | Why | Owner |
-|---|---|---|
-| SMS phone verification | Anyone can register any phone number | You: SMS provider account. Me: build the flow |
-| Paid hosting plans | Vercel Hobby is for non-commercial use; free Supabase projects can pause when idle | You: check current plan terms before charging fares |
-| Database backups | A mistake or outage must not lose rides, fees or accounts | DONE inside the database: a daily snapshot of accounts, rides, vehicles, applications, ledger and online drivers, kept 14 days (verified running 6 Dec 2026). STILL OPEN: an off-site copy, in case the whole project is lost |
-| Atomic status updates | Simultaneous cancel + arrive can overwrite each other | DONE (patch 20): a status change only saves if the ride is still in the status that was read; the loser gets a clear "this ride just changed" |
-| Query by status, not whole table | Cost and speed once rides reach the thousands | Me |
-| Play Store / AppGallery listing | Riders expect to find an app; AppGallery matters on Huawei | Me: package with PWABuilder; You: developer accounts |
-| Terms + privacy reviewed by a lawyer | Current text is a plain-language pilot version | You |
-| Digital Mall delivery progress | The shop is not told when a driver is assigned, picks up or delivers | The Mall has a sync function that asks CabLink for each delivery's status, but nothing schedules it and nothing saves the answers. Needs a small database change on the Mall side (needs Todd's yes) |
-| Remove unused Firebase variables | Unused credentials are unneeded risk | You |
+## 1. Source-level capabilities
+
+- [x] One PWA codebase with rider, driver, admin and delivery-task journeys.
+- [x] Server-authoritative fare calculation and role/ownership checks on protected operations.
+- [x] One active ride per rider and one active job per driver constraints.
+- [x] Conditional ride-state transitions and race-conflict handling.
+- [x] Driver/vehicle approval controls and vehicle verification gates.
+- [x] Server-side session revocation on logout.
+- [x] Authenticated account data export with credential/secret-field exclusions.
+- [x] Durable-storage adapters and fail-closed production rate limiting.
+- [x] Daily in-project backup mechanism and documented recovery runbook.
+- [x] Pending/confirmed/reverted-aware reward transaction handling; simulation remains the safe default.
+- [x] Loading, retryable error and request-correlation behaviour.
+- [x] English/Setswana translation coverage checks.
+
+## 2. Automated verification
+
+- [x] Node test suite exists and runs in GitHub Actions.
+- [x] Dependency audit is a CI gate (npm audit --audit-level=high).
+- [x] Concurrent authenticated-read and rate-limit tests exist.
+- [x] Ride-state race regression coverage exists.
+- [ ] Latest main Node test run is green.
+- [ ] Chromium browser suite passes at 320, 768 and 1280 px.
+- [ ] Browser console/page-error checks pass.
+- [ ] Automated axe WCAG 2.1 AA checks pass.
+- [ ] Full keyboard and screen-reader review is signed off.
+- [ ] Production-like write/load and fault-injection tests are complete.
+
+## 3. Live service and data controls
+
+- [x] Supabase RLS and forced RLS were observed enabled for CabLink store and backup tables.
+- [x] Atomic rate-limit RPC passed a 12-concurrent-request test (4 allowed, 8 rejected).
+- [x] Daily backup schedule and latest snapshot were observed active/successful.
+- [x] Same-project snapshot reconstruction matched the recorded row count.
+- [ ] Separate staging project restore drill is completed and recorded.
+- [ ] Independent off-site backup/export is configured and restore-tested.
+- [ ] Durable business audit trail for sensitive state changes is implemented and verified.
+- [ ] Crash/restart recovery during in-flight operations is tested.
+- [ ] General circuit breakers and bounded dependency retry policies are implemented.
+
+## 4. Pilot operations — owner action required
+
+- [ ] Confirm support phone and WhatsApp contacts are configured and tested.
+- [ ] Verify each driver applicant's identity, licence, vehicle permit and insurance before approval.
+- [ ] Confirm local taxi/PSV regulatory requirements and operational permissions with relevant authorities.
+- [ ] Compare calculated fares against observed local fares on representative routes; document adjustments.
+- [ ] Complete a controlled pilot with real operators and consenting participants; capture incidents and app errors.
+- [ ] Test push delivery on supported Android devices, including Huawei devices without Google services.
+- [ ] Confirm passenger support, emergency escalation and incident-response ownership.
+- [ ] Have terms, privacy notice, data retention and consumer-facing claims reviewed by Botswana counsel.
+- [ ] Confirm hosting/database plan suitability for intended commercial use and expected traffic.
+
+## 5. Integrations and ecosystem boundaries
+
+- **Digital Mall:** CabLink exposes a task-creation/status interface. End-to-end delivery-progress synchronization still depends on configured callbacks and the Mall-side implementation. Verify with a live test order before claiming complete integration.
+- **FlowLedger:** logistics and warehousing system. No authenticated CabLink↔FlowLedger API/event contract or verified data exchange is implemented. The current CabLink link is navigation only.
+- **ELOS:** any future event feed must be evidence-oriented and must not autonomously override safety-critical operations.
+- **THB:** simulation/testnet-first. Before real-value use, independently verify the deployed contract, ABI, ownership/admin controls, token economics, transaction lifecycle and legal treatment. No production token/payment capability is claimed here.
+
+## 6. Release boundary
+
+A source commit, green CI run, successful staging restore and production deployment are four different facts. Record each independently.
+
+The latest Vercel deployment is intentionally outside this engineering accumulation. Do not describe latest main source as production-live until the deployed commit SHA and live readiness/smoke checks are verified.
+
+**Release decision:** hold public launch until sections 2–5 have the required evidence and accountable sign-off.
