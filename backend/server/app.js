@@ -16,6 +16,7 @@ app.use(sec.requestResponseLog);
 app.use(sec.securityHeaders);
 app.use(sec.cors);
 app.use(express.json({ limit: "100kb" }));
+app.use("/api", sec.validateJsonBody);
 app.use("/api", sec.attachAccount);
 app.use("/api", sec.limit("api", 240, 60 * 1000));
 
