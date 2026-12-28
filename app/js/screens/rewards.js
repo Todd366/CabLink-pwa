@@ -6,7 +6,7 @@ import { go } from "../router.js";
 import { screen, riderTabs, driverTabs } from "../shell.js";
 
 const KIND = { RIDE_CLAIM: "Ride reward", REFERRAL_BONUS: "Referral bonus", THB_REWARD: "Driver reward" };
-const STATE = { CONFIRMED: "Paid", PENDING_TRANSFER: "Sending", SIMULATION: "Test mode, no real transfer", FAILED: "Could not be sent", SKIPPED: "Waiting for your wallet" };
+const STATE = { CONFIRMED: "Paid", PENDING_TRANSFER: "Sending", PENDING: "Submitted · confirmation pending", SIMULATION: "Test mode, no real transfer", FAILED: "Could not be sent", SKIPPED: "Waiting for your wallet" };
 const fmt = n => (Math.round(n * 100) / 100).toString();
 
 export async function rewards() {
