@@ -4,12 +4,16 @@ const path = require("path");
 
 // Stub the two services so the middleware can be tested without storage.
 let currentAccount = null;
+let limiterFailure = false;
 const stub = (rel, exp) => {
     const p = require.resolve(path.join("..", "backend", "services", rel));
     require.cache[p] = { id: p, filename: p, loaded: true, exports: exp };
 };
 stub("auth_service.js", { accountFromRequest: async () => currentAccount });
-stub("rate_limiter_service.js", { checkAndRecord: async ({ key }) => ({ allowed: !key.startsWith("api:blocked"), retryAfterSeconds: 30 }) });
+stub("rate_limiter_service.js", { checkAndRecord: async ({ key }) => {
+    if (limiterFailure) throw Object.assign(new Error("storage unavailable"), { status: 503 });
+    return { allowed: !key.startsWith("api:blocked"), retryAfterSeconds: 30 };
+} });
 
 process.env.ADMIN_KEY = "a-very-long-test-admin-key";
 const sec = require("../backend/middleware/security");
@@ -62,4 +66,17 @@ test("selfOrAdmin lets a driver touch only their own record", async () => {
 test("rate limit returns 429", async () => {
     const r = await run(sec.limit("api:blocked", 1, 1000), { ip: "1.1.1.1", headers: {} });
     assert.equal(r.passed, false); assert.equal(r.res.code, 429);
+});
+
+
+test("rate limiter fails closed when durable storage is unavailable", async () => {
+    limiterFailure = true;
+    try {
+        const r = await run(sec.limit("protected", 5, 60000), { ip: "1.1.1.1", headers: {}, id: "test-request" });
+        assert.equal(r.passed, false);
+        assert.equal(r.res.code, 503);
+        assert.match(r.res.body.error, /temporarily unavailable/i);
+    } finally {
+        limiterFailure = false;
+    }
 });
