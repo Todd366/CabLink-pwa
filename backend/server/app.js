@@ -8,7 +8,9 @@ const app = express();
 // Vercel's proxy — without this, every request looks like it comes
 // from the same internal IP, which would make any IP-based rate
 // limiting (see rate_limiter_service.js) completely meaningless.
-app.set("trust proxy", true);
+// Trust exactly the single Vercel ingress proxy. Trusting the full
+// forwarded chain would let a client spoof the left-most X-Forwarded-For value.
+app.set("trust proxy", 1);
 
 app.disable("x-powered-by");
 app.use(sec.requestId);
