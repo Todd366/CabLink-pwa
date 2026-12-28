@@ -20,3 +20,14 @@ How the one CabLink app is laid out. `tests/docs.test.js` checks that every path
 
 ## Rules the tests enforce
 One stylesheet with each rule defined once; each translation key defined once; no archive folders or old copies; the rider screen shows the trip code the driver must enter; every package script points at a file that exists.
+
+
+## BSTM ecosystem ownership and integration boundaries
+
+- **CabLink owns movement execution:** passenger rides, delivery jobs, driver/vehicle assignment, pickup, transit, delivery confirmation and movement-event history.
+- **Digital Mall owns commerce:** product listings, carts, checkout and canonical customer orders. Its server-to-server integration creates CabLink delivery tasks through `POST /api/marketplace/tasks`; it can read task status through `GET /api/marketplace/tasks/:id/status`. CabLink's completion webhook is optional and requires `MARKETPLACE_WEBHOOK_URL`.
+- **FlowLedger owns logistics and warehousing:** warehouse operations, stock custody, inventory movement, dispatch/receiving and fulfilment records. It is not CabLink's accounting ledger. CabLink must not create or mutate FlowLedger inventory records directly.
+- **ELOS owns learning and evidence analysis:** it may consume structured operational events and produce analysis; it must not autonomously override safety-critical live operations.
+- **Current integration status:** CabLink has a Digital Mall task-creation/status interface. No FlowLedger API client, authenticated FlowLedger endpoint, event contract or verified CabLink↔FlowLedger data exchange was found in this repository. The FlowLedger repository inspected for this audit documents localStorage-backed application state and says backend API integration remains future work. Therefore the FlowLedger link in the CabLink ecosystem screen is navigation only, not a live integration.
+- **Future FlowLedger integration gate:** agree and version an authenticated event/API contract first. Send delivery and custody events with stable event IDs, source IDs, timestamps and idempotency keys. FlowLedger remains authoritative for warehouse/inventory state; CabLink remains authoritative for transport execution. Retries must not duplicate stock movements.
+- **Financial ownership:** fare calculation, payment state and driver settlement are CabLink operational records. They must not be sent to FlowLedger under the assumption that FlowLedger is an accounting ledger. Any future finance integration requires a separately identified owner and approved contract.
