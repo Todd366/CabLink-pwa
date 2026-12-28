@@ -15,7 +15,9 @@ async function executeTransfer(data) {
 
     const rpcUrl = process.env.RPC_URL;
     const contractAddress = process.env.CONTRACT_ADDRESS;
-    const expectedChainId = BigInt(process.env.THB_CHAIN_ID || "97");
+    let expectedChainId;
+    try { expectedChainId = BigInt(process.env.THB_CHAIN_ID || "97"); }
+    catch (error) { return { status: "FAILED", reason: "Configured THB chain identifier is invalid" }; }
 
     if (!rpcUrl || !contractAddress || !ethers.isAddress(contractAddress)) {
         return { status: "FAILED", reason: "Blockchain RPC or contract configuration is invalid" };
