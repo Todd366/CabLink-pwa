@@ -54,6 +54,21 @@ router.post("/auth/login", async (req, res) => {
     }
 });
 
+
+
+router.post("/auth/logout", async (req, res) => {
+    try {
+        const token = String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
+        if (token) await auth.revokeSession(token);
+        res.json({ success: true });
+    } catch (error) {
+        res.status(error.status || 503).json({
+            success: false,
+            error: error.status === 503 ? "Session service temporarily unavailable" : "Unable to end session"
+        });
+    }
+});
+
 router.get("/auth/me", async (req, res) => {
     try {
         const account = await auth.accountFromRequest(req);
