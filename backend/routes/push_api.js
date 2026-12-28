@@ -15,7 +15,7 @@ router.post("/push/subscribe", sec.requireAuth, sec.limit("push-subscribe", 20, 
         await push.save({ accountId: req.account.id, subscription: (req.body || {}).subscription });
         res.json({ success: true });
     } catch (error) {
-        res.status(400).json({ success: false, error: error.message });
+        res.status(400).json({ success: false, error: sec.publicError(error, "Unable to update push notification settings") });
     }
 });
 
@@ -25,7 +25,7 @@ router.post("/push/unsubscribe", sec.requireAuth, sec.limit("push-unsubscribe", 
         await push.remove({ accountId: req.account.id, endpoint: (req.body || {}).endpoint });
         res.json({ success: true });
     } catch (error) {
-        res.status(400).json({ success: false, error: error.message });
+        res.status(400).json({ success: false, error: sec.publicError(error, "Unable to update push notification settings") });
     }
 });
 
