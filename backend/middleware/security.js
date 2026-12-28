@@ -102,7 +102,7 @@ function fail(res, status, error) {
 
 function publicError(error, fallback = "Unable to process request") {
     const message = error && typeof error.message === "string" ? error.message.trim() : "";
-    const unsafe = /(?:^|\\n)\\s*at\\s|(?:\\/[A-Za-z0-9_.-]+){2,}|[A-Z]:\\\\|SUPABASE|POSTGRES|DATABASE|SQLSTATE|ECONN|ENOTFOUND|JWT|PRIVATE_KEY|TOKEN|SECRET|stack trace/i;
+    const unsafe = /(?:^|\n)\s*at\s|(?:\/[A-Za-z0-9_.-]+){2,}|[A-Z]:\\|SUPABASE|POSTGRES|DATABASE|SQLSTATE|ECONN|ENOTFOUND|JWT|PRIVATE_KEY|TOKEN|SECRET|stack trace/i;
     if (!message || message.length > 180 || unsafe.test(message)) return fallback;
     return message;
 }
