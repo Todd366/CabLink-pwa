@@ -7,7 +7,7 @@ import { screen } from "../shell.js";
 const LINKS = [
     ["BSTM Marketplace", "Digital Mall: shopping, business tasks, deliveries", "https://todd366.github.io/bstm-marketplace-app/index.html"],
     ["THoBoCoin", "Blockchain economy", "https://thobocoin-project-frontend.vercel.app/"],
-    ["FlowLedger", "Business management", "https://bstm-flowledger.vercel.app/"],
+    ["FlowLedger", "Logistics and warehousing", "https://bstm-flowledger.vercel.app/"],
     ["Business Hub", "Business services", "https://business-hub-bstm.vercel.app/"],
     ["BSTM ELOS", "Learning intelligence system", "https://todd366.github.io/bstm-elos/"],
     ["BSTM Ecosystem Network", "Network map", "https://todd366.github.io/bstm-ecosystem-network/"],
