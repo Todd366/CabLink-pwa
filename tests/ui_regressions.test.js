@@ -38,3 +38,13 @@ test("router presents an accessible loading state and a recoverable safe error s
   assert.ok(/Unable to load this screen/.test(r) && /Try again/.test(r));
   assert.ok(!/e\.message/.test(r), "internal error messages must not be rendered to users");
 });
+
+
+test("public trip tracking retries transient network failures and disposes its map on page exit", () => {
+  const track = read("track.html");
+  assert.ok(/cache: "no-store"/.test(track), "live trip data must not be served from a stale HTTP cache");
+  assert.ok(/Connection interrupted\. Keeping the last trip details/.test(track));
+  assert.ok(/Math\.min\(Math\.max\(delay \* 2, 8000\), 30000\)/.test(track), "retry delay must be bounded");
+  assert.ok(/pagehide/.test(track) && /map\.destroy\(\)/.test(track), "map resources must be released when the page exits");
+  assert.ok(/e\.status === 404 \|\| e\.status === 410/.test(track), "invalid or expired links must stop retrying");
+});
