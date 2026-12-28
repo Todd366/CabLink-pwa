@@ -18,6 +18,7 @@ const sec = require("../middleware/security");
 
 const registry = require("../services/driver_registry_service");
 const applications = require("../services/driver_application_service");
+const vehicles = require("../services/vehicle_service");
 
 // GET ONLINE DRIVERS
 
@@ -65,6 +66,14 @@ router.post("/drivers/online", sec.requireRole("APPROVED_DRIVER"), async (req, r
             return res.status(403).json({
                 success: false,
                 error: "Driver application not approved yet"
+            });
+        }
+
+        const vehicle = await vehicles.getVehicleByAccountId(driver.id);
+        if (!vehicle || vehicle.verificationStatus !== "VERIFIED") {
+            return res.status(403).json({
+                success: false,
+                error: "A verified vehicle is required before going online"
             });
         }
 
