@@ -121,3 +121,26 @@ Still open:
 The last inspected Vercel production deployment was READY but referenced an earlier Git commit. The latest accumulated main-branch changes have not yet been confirmed deployed. Vercel deployment quota previously prevented creating a deployment for the current source. Do not treat GitHub Actions success as production deployment or live acceptance.
 
 FlowLedger is logistics and warehousing. CabLink owns transport execution; Digital Mall owns commerce orders. CabLink currently has no verified authenticated FlowLedger API/event integration. The FlowLedger repository inspected for this audit still documents localStorage-backed application state and future backend integration. The CabLink ecosystem link is navigation only.
+
+
+### Frontend, map and lifecycle polish — 28 December 2026
+
+**Implemented on main**
+- Consolidated visual interaction polish: consistent focus rings, keyboard-focusable scroll regions, clearer card depth, hover/pressed feedback, safe-area-aware controls and compact-screen adjustments.
+- Added a rider map recenter control that is only present when maps are enabled.
+- Rider home map now follows the first valid location fix, then allows free panning; location updates do not keep snapping the user's viewport back to their position.
+- Nearby-driver markers refresh when the viewed area changes and on a 30-second refresh cycle. Landmarks refresh when zoomed into a useful area. Sequence guards prevent older network responses from overwriting newer map state.
+- Added explicit unsubscribe/teardown for map viewport listeners, geolocation watches, polling timers, marker animations and Leaflet instances when screens are left.
+- Rider pin picker, rider trip preview, rider live-trip tracking and driver live-job tracking now guard asynchronous map initialization and updates against stale screen generations.
+- Map failure is non-blocking and now presents an honest fallback message instead of forcing a full-page reload or offering a retry that would not reconnect the screen's map controller.
+- Scrollable main regions are keyboard-focusable. The browser acceptance test now creates an explicit Playwright browser context for axe.
+- Added map lifecycle regression tests for refresh, stale async responses, map teardown and map preference handling.
+
+**Verified CI**
+- Commit: `8ad2cc6a7d91be91ed4c90652ff57289bab395bf`
+- GitHub Actions run: `52324991482`
+- Result: workflow completed successfully. Dependency audit, Node tests, Chromium installation and browser smoke/accessibility checks all passed.
+- Browser smoke covers welcome, registration, account, responsive widths (320/768/1280), keyboard focus, axe WCAG 2.1 AA checks, data export, logout/login, internal links, browser errors and graceful server shutdown.
+
+**Verification boundary**
+The browser suite does not yet constitute a real-device field test of live GPS, external map tile availability, moving driver markers, routing-provider outages or production traffic. Those still require device/operator acceptance. A passing CI run is not a production deployment or pilot approval.
