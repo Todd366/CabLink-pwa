@@ -161,12 +161,19 @@ const NEXT = {
 export function job({ id }) {
     const holder = h("div"), actions = h("div", { style: "display:grid;gap:10px" });
     const el = screen({ title: t("drive"), back: () => go("/driver/home"), body: holder, actions });
-    let lastKey = "", banner = null, mapCtl = null, beat = null;
+    let lastKey = "", banner = null, mapCtl = null, beat = null, gone = false;
     const stopMap = () => { if (mapCtl) { mapCtl.destroy(); mapCtl = null; } };
     const here = () => new Promise(res => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res(null), { timeout: 8000, maximumAge: 20000 }) : res(null));
     const startMap = (r, box) => {
         const from = coordsFromLabel(r.pickup), to = coordsFromLabel(r.dropoff);
-        routeMap(box, { from, to }).then(c => { mapCtl = c; let line = null; if (from && to) api("/geo/route?fromLat=" + from.lat + "&fromLng=" + from.lng + "&toLat=" + to.lat + "&toLng=" + to.lng).then(rt => { line = rt.geometry; c.update({ from, to, route: line }); }).catch(() => {}); const tick = async () => { const me = await here(); if (me) { c.update({ from, to, driver: me, route: line }); api("/drivers/online", { method: "POST", body: me }).catch(() => {}); } }; tick(); beat = setInterval(tick, 15000); });
+        routeMap(box, { from, to }).then(c => {
+            if (gone || !el.isConnected) { c.destroy(); return; }
+            mapCtl = c;
+            let line = null;
+            if (from && to) api("/geo/route?fromLat=" + from.lat + "&fromLng=" + from.lng + "&toLat=" + to.lat + "&toLng=" + to.lng).then(rt => { if (!gone && mapCtl === c) { line = rt.geometry; c.update({ from, to, route: line }); } }).catch(() => {});
+            const tick = async () => { const me = await here(); if (!gone && mapCtl === c && me) { c.update({ from, to, driver: me, route: line }); api("/drivers/online", { method: "POST", body: me }).catch(() => {}); } };
+            tick(); beat = setInterval(tick, 15000);
+        });
     };
     const callPassenger = async () => { try { const c = await api("/rides/" + encodeURIComponent(id) + "/contact"); location.href = "tel:" + c.phone; } catch (e) { toast(e.message, "error"); } };
 
@@ -241,7 +248,7 @@ export function job({ id }) {
         try { const r = await refresh(); if (["COMPLETED", "CANCELLED"].includes(r.status)) stop(); }
         catch (e) { if (!banner) { banner = h("div", { class: "banner" }, t("weakConnection")); el.querySelector("#net").append(banner); } throw e; }
     }, 5000);
-    return { el, dispose: () => { stop(); stopMap(); if (beat) clearInterval(beat); } };
+    return { el, dispose: () => { gone = true; stop(); stopMap(); if (beat) clearInterval(beat); } };
 }
 
 // ------------------------------------------------------------- earnings
