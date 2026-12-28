@@ -119,3 +119,9 @@ Verification status:
 - Added regression checks for online/ride vehicle gating and strict vehicle-admin validation.
 - Functional commits: a6ee0506d48b9dd26077da922850f830d76fb8fa; 2d1fe0de64071a29eed84b09eddb4dc6085bf98b; f0f01ddf23ac54967119575e2e3f64e177b9c7e9; 0f437c97757db14a3d41764f303b12af23009dc1; 6a2716925e0b2d345221d5e3522e985a4828fa4b.
 - CI has not yet been checked for this exact functional revision. Do not mark it verified until its workflow completes.
+
+## Driver eligibility UX accumulation — 28 December 2026
+
+- Driver home now keeps the Go Online control disabled until the linked vehicle check completes and confirms VERIFIED. Missing, pending, rejected or unavailable vehicle status keeps the control disabled and shows an explanatory status. Backend checks remain authoritative.
+- Added a regression assertion for the initial disabled state and fail-closed UI state on lookup failure.
+- Latest functional commit: b6e8f8d5062998d4199a74e47460f135a2937af0. CI run 52350165600 was still in progress at the previous check; later commits may supersede it. Verify the newest workflow before claiming a pass.
