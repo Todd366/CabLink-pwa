@@ -128,3 +128,11 @@ test("global JSON body validation rejects non-object and prototype-polluting pay
     const deep = await run(sec.validateJsonBody, { method: "PUT", body: tooDeep });
     assert.equal(deep.passed, false);
 });
+
+
+test("public error formatter preserves simple validation messages and hides internal details", () => {
+    assert.equal(sec.publicError(new Error("PIN must be at least 4 digits"), "Request failed"), "PIN must be at least 4 digits");
+    assert.equal(sec.publicError(new Error("database connection failed at /var/app/backend/db.js"), "Request failed"), "Request failed");
+    assert.equal(sec.publicError(new Error("SUPABASE_SERVICE_ROLE_KEY missing"), "Request failed"), "Request failed");
+    assert.equal(sec.publicError(new Error("Error: failed\\n    at handler (/srv/app/server.js:12:2)"), "Request failed"), "Request failed");
+});
