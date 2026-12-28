@@ -33,7 +33,7 @@ const path = require("path");
 const auth = require("./auth_service");
 const vehicles = require("./vehicle_service");
 
-const MODE = process.env.CABLINK_APPLICATION_PERSISTENCE || "LOCAL";
+const MODE = process.env.CABLINK_APPLICATION_PERSISTENCE || process.env.CABLINK_ACCOUNT_PERSISTENCE || "LOCAL";
 
 const APPLICATIONS_FILE = path.join(__dirname, "..", "data", "driver_applications.json");
 const APPLICATIONS_COLLECTION = process.env.CABLINK_APPLICATION_FIRESTORE_COLLECTION || "cablink_driver_applications";
