@@ -31,6 +31,33 @@ function requestId(req, res, next) {
     next();
 }
 
+function requestResponseLog(req, res, next) {
+    const started = process.hrtime.bigint();
+    let logged = false;
+    const finish = () => {
+        if (logged) return;
+        logged = true;
+        const elapsedMs = Number(process.hrtime.bigint() - started) / 1e6;
+        // Do not log request bodies, authorization headers, cookies or query strings.
+        const record = {
+            event: "http.request",
+            requestId: req.id || null,
+            method: req.method,
+            path: String(req.path || "/").slice(0, 256),
+            status: res.statusCode,
+            durationMs: Math.round(elapsedMs * 100) / 100,
+            contentLength: Number(res.getHeader("Content-Length") || 0) || null
+        };
+        const line = JSON.stringify(record);
+        if (res.statusCode >= 500) console.error(line);
+        else if (res.statusCode >= 400) console.warn(line);
+        else console.info(line);
+    };
+    res.once("finish", finish);
+    res.once("close", finish);
+    next();
+}
+
 function securityHeaders(req, res, next) {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");
@@ -142,7 +169,7 @@ function errorHandler(err, req, res, next) {
 }
 
 module.exports = {
-    IS_PROD, safeEqual, adminKeyValid, requestId, securityHeaders, cors,
+    IS_PROD, safeEqual, adminKeyValid, requestId, requestResponseLog, securityHeaders, cors,
     attachAccount, requireAuth, requireRole, requireAdmin, limit, selfOrAdmin,
     notFound, errorHandler
 };
