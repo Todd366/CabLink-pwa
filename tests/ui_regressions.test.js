@@ -75,3 +75,16 @@ test("account PIN recovery requires the raw admin key, not an ordinary admin ses
   assert.ok(/key: "admin-key:" \+ req\.ip/.test(routes) && /maxAttempts: 10/.test(routes), "key-only recovery must remain rate limited");
   assert.ok(/Admin authentication is temporarily unavailable/.test(routes), "rate-limit storage failure must fail closed");
 });
+
+test("vehicle records honor the configured Firestore persistence mode", () => {
+  const service = read("backend/services/vehicle_service.js");
+  assert.ok(/if \(MODE === "FIRESTORE"\)\s*\{\s*return getFirestoreAdapter\(\)\.list\(FIRESTORE_COLLECTION\)/.test(service));
+  assert.ok(/if \(MODE === "FIRESTORE"\)\s*\{\s*await getFirestoreAdapter\(\)\.write\(FIRESTORE_COLLECTION, vehicle\.id, vehicle\)/.test(service));
+});
+
+test("vehicle admin authorization fails closed when identity or rate-limit storage is unavailable", () => {
+  const routes = read("backend/routes/vehicles_api.js");
+  assert.ok(/session lookup unavailable/.test(routes));
+  assert.ok(/key rate limiter unavailable/.test(routes));
+  assert.ok(/Admin authentication is temporarily unavailable/.test(routes));
+});
