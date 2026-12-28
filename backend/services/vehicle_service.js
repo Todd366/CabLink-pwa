@@ -147,8 +147,11 @@ async function createFromApplication({ accountId, vehicleText, applicationId }) 
 
     const serviceClass = "standard";
 
+    // Stable application-derived identity makes approval retries idempotent
+    // across process restarts and durable storage providers.
+    const vehicleId = applicationId ? "VEH-" + String(applicationId) : "VEH-" + Date.now() + "-" + Math.floor(Math.random() * 10000);
     const vehicle = {
-        id: "VEH-" + Date.now() + "-" + Math.floor(Math.random() * 10000),
+        id: vehicleId,
         accountId,
         applicationId: applicationId || null,
         makeModel: splitPlate(vehicleText).makeModel,
