@@ -128,7 +128,9 @@ app.get("/api/ready", async (req, res) => {
             ["CABLINK_VEHICLE_PERSISTENCE", "Vehicles"],
             ["CABLINK_INCIDENT_PERSISTENCE", "Incidents"],
             ["CABLINK_EVENT_PERSISTENCE", "Operational events"],
-            ["CABLINK_LEDGER_PERSISTENCE", "Economy ledger"]
+            ["CABLINK_LEDGER_PERSISTENCE", "Economy ledger"],
+            ["CABLINK_WALLET_PERSISTENCE", "Driver wallets"],
+            ["CABLINK_ANNOUNCEMENT_PERSISTENCE", "Announcements"]
         ];
         for (const [key, label] of stores) {
             const mode = durableMode(key);
