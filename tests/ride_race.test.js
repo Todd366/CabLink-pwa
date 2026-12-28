@@ -60,3 +60,10 @@ test("completing twice at the same instant ends with the ride completed once, an
   const src = fs.readFileSync(path.join(__dirname, "..", "backend/routes/completion_api.js"), "utf8");
   assert.ok(/alreadyCompleted: true/.test(src) && /RIDE_CHANGED/.test(src));
 });
+
+
+test("completion race recovery uses the module-scoped ride engine", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "backend/routes/completion_api.js"), "utf8");
+  assert.match(src, /const eng = require\("\.\.\/canonical\/ride_engine"\);/);
+  assert.match(src, /await eng\.getRide\(req\.params\.id\)\.catch\(\(\) => null\)/);
+});
