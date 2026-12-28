@@ -1,4 +1,4 @@
-const MODE = process.env.CABLINK_EVENT_PERSISTENCE || "LOCAL";
+const MODE = process.env.CABLINK_EVENT_PERSISTENCE || process.env.CABLINK_ACCOUNT_PERSISTENCE || "LOCAL";
 const COLLECTION = "cablink_events";
 
 const fs = require("fs");
