@@ -31,9 +31,9 @@ async function getAttempts(key) {
             const result = await supabase.read("cablink_rate_limits", key);
             return result.exists && Array.isArray(result.data.attempts) ? result.data.attempts : [];
         } catch (error) {
-            // Supabase hiccup shouldn't take down login entirely —
-            // fail open to memory for this one check rather than 500.
-            return memoryStore.get(key) || [];
+            // A production limiter must never silently downgrade to
+            // per-instance memory: serverless instances do not share it.
+            throw Object.assign(new Error("Rate-limit storage unavailable"), { status: 503, code: "RATE_LIMIT_STORAGE_UNAVAILABLE" });
         }
     }
     return memoryStore.get(key) || [];
@@ -46,8 +46,11 @@ async function saveAttempts(key, attempts) {
             await supabase.write("cablink_rate_limits", key, { attempts });
             return;
         } catch (error) {
-            // Same fail-open reasoning as above.
+            throw Object.assign(new Error("Rate-limit storage unavailable"), { status: 503, code: "RATE_LIMIT_STORAGE_UNAVAILABLE" });
         }
+    }
+    if (process.env.NODE_ENV === "production" || process.env.VERCEL) {
+        throw Object.assign(new Error("Durable rate-limit storage is not configured"), { status: 503, code: "RATE_LIMIT_STORAGE_UNAVAILABLE" });
     }
     memoryStore.set(key, attempts);
 }
@@ -59,6 +62,9 @@ async function saveAttempts(key, attempts) {
 // limit keep extending the block rather than the window quietly
 // resetting.
 async function checkAndRecord({ key, maxAttempts, windowMs }) {
+    if (!key || !Number.isInteger(maxAttempts) || maxAttempts < 1 || !Number.isFinite(windowMs) || windowMs <= 0) {
+        throw new TypeError("A valid rate-limit key, positive attempt limit and positive window are required");
+    }
     const now = Date.now();
     const existing = await getAttempts(key);
     const recent = existing.filter(t => now - t < windowMs);
