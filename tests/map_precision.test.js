@@ -97,6 +97,7 @@ test("live rider and driver trip maps cannot recreate timers or map instances af
   const r = read("app/js/screens/rider.js"), d = read("app/js/screens/driver.js");
   assert.ok(/mapGeneration\+\+/.test(r) && /gone \|\| generation !== mapGeneration/.test(r));
   assert.ok(/gone = true; stop\(\); stopMap\(\)/.test(r));
-  assert.ok(/if \(gone \|\| !el\.isConnected\) \{ c\.destroy\(\); return; \}/.test(d));
+  assert.ok(/gone \|\| !el\.isConnected \|\| generation !== mapGeneration/.test(d));
+  assert.ok(/mapGeneration\+\+/.test(d));
   assert.ok(/gone = true; stop\(\); stopMap\(\)/.test(d));
 });
