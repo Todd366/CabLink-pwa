@@ -157,3 +157,9 @@ The browser suite does not yet constitute a real-device field test of live GPS, 
 - Verification must be read against the exact latest commit. Baseline 09845e92cd488fc1df8aec14c90b52e6dc3bd0d3 passed test run 52328622432 and Pages run 52328620402. Later commits triggered new workflows; do not transfer the earlier pass to newer SHAs.
 - Repository description currently identifies the product as a TESTNET DEMO with simulated rides only and no real passenger trips or payments. This is a scope statement, not evidence that production payment or live transport operations exist.
 - Real-device GPS, operator workflow, live transport, payment settlement, legal/regulatory and public-launch acceptance remain separate gates.
+
+## Backend hardening — 28 December 2026
+
+- PIN recovery now requires the raw admin bootstrap key, not merely an authenticated ADMIN session; attempts are rate-limited and authorization fails closed on limiter failure.
+- Vehicle persistence now honours FIRESTORE through the Firestore adapter rather than falling through to local JSON. Vehicle-admin identity and rate-limit storage failures return controlled 503 responses.
+- Regression tests added for these behaviours. Latest code revision: 47e01c6326827e0cbb18181fb327cbedefd10399. CI status for this latest revision is pending/unavailable; the prior revision 379d37f7c6870afa407df368f4fe8dd9a7fb7f7f passed CI.
