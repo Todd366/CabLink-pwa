@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const path = require("path");
+const { EventEmitter } = require("events");
 
 // Stub the two services so the middleware can be tested without storage.
 let currentAccount = null;
@@ -78,5 +79,34 @@ test("rate limiter fails closed when durable storage is unavailable", async () =
         assert.match(r.res.body.error, /temporarily unavailable/i);
     } finally {
         limiterFailure = false;
+    }
+});
+
+
+test("request-response logger records metadata without credentials or query values", () => {
+    const res = new EventEmitter();
+    res.statusCode = 200;
+    res.getHeader = () => undefined;
+    let line = "";
+    const original = console.info;
+    console.info = value => { line = value; };
+    try {
+        let passed = false;
+        sec.requestResponseLog({
+            id: "request-123",
+            method: "GET",
+            path: "/api/rides",
+            originalUrl: "/api/rides?access_token=must-not-log",
+            headers: { authorization: "Bearer must-not-log" }
+        }, res, () => { passed = true; });
+        assert.equal(passed, true);
+        res.emit("finish");
+        const record = JSON.parse(line);
+        assert.equal(record.requestId, "request-123");
+        assert.equal(record.path, "/api/rides");
+        assert.equal(record.status, 200);
+        assert.equal(line.includes("must-not-log"), false);
+    } finally {
+        console.info = original;
     }
 });
