@@ -93,8 +93,17 @@ test("browser smoke: load, keyboard, responsive layouts, registration, export an
 
         assert.deepEqual(pageErrors, [], "uncaught browser exceptions");
         assert.deepEqual(consoleErrors, [], "browser console errors");
+
+        await browser.close();
+        browser = null;
+        server.kill("SIGTERM");
+        const exitCode = await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error("server did not shut down within 10 seconds")), 10000);
+            server.once("exit", code => { clearTimeout(timer); resolve(code); });
+        });
+        assert.equal(exitCode, 0, "server must shut down cleanly");
     } finally {
         if (browser) await browser.close();
-        server.kill("SIGTERM");
+        if (server.exitCode === null) server.kill("SIGTERM");
     }
 });
