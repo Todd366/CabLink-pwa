@@ -1,0 +1,70 @@
+# CabLink independent engineering inspection handover
+
+Repository: https://github.com/Todd366/CabLink-pwa
+Primary branch: main
+Application: Botswana-focused ride-hailing and delivery-execution PWA, BSTM ecosystem
+Inspection posture: independent verification required; do not assume roadmap or comments are correct merely because they are in the repository.
+
+## Mission
+
+Perform a fresh, adversarial, evidence-led review of the entire CabLink repository. Establish what works, what is incomplete, what is unsafe, what is duplicated or dead, and what must change before a controlled pilot or public launch. Prefer direct source inspection and executable tests over documentation claims.
+
+Do not deploy to Vercel as part of this review. Do not introduce a new branch unless the repository owner explicitly changes the direct-to-main instruction. Preserve the existing single-app architecture unless evidence demonstrates a necessary change.
+
+## System boundaries
+
+- CabLink is authoritative for passenger rides, delivery execution, driver/vehicle assignment, pickup, transit, delivery confirmation, movement events, fares, reward records and driver settlement operations.
+- Digital Mall is authoritative for commerce catalogue, checkout and customer orders. CabLink accepts delivery tasks through its marketplace API. Verify callbacks and Mall-side synchronization rather than assuming they are complete.
+- FlowLedger is logistics and warehousing: inventory custody, receiving, dispatch and stock movement. It is not an accounting/finance ledger. No live CabLink↔FlowLedger API/event integration is currently evidenced.
+- ELOS is an evidence/learning consumer. It must not silently make or override safety-critical operational decisions.
+- THB rewards are simulation/testnet-first. Never represent them as real-value payouts without independent contract and operational verification.
+
+## Architecture entry points
+
+- Frontend: app/, plain JavaScript modules; index.html, admin.html, track.html, legal.html.
+- Backend: backend/server.js, backend/server/app.js, backend/routes/, backend/services/, backend/canonical/, backend/storage/, backend/supabase/, backend/firebase/.
+- Vercel function entry: api/index.js.
+- Database migrations: database/supabase/.
+- CI: .github/workflows/test.yml.
+- Current engineering notes: docs/ARCHITECTURE.md, docs/REALITY_REVIEW.md, docs/ROADMAP.md, docs/RECOVERY.md, docs/LAUNCH_CHECKLIST.md.
+
+## Required inspection sequence
+
+1. Read package scripts, configuration, deployment routing, environment variable use and all database migrations.
+2. Map every frontend screen/action to its backend endpoint and every endpoint to its service/storage implementation.
+3. Enumerate every API route and audit authentication, authorization, ownership, input validation, rate limiting, error handling, idempotency, race safety and audit logging.
+4. Trace canonical ride, driver, delivery, incident, settlement, account and reward lifecycles.
+5. Verify all persistence adapters and fail-closed behaviour. Search for accidental local-memory/file fallbacks in production paths.
+6. Inspect PWA installability, offline behaviour, service-worker caching, accessibility, responsive layout, localization and user-facing error states.
+7. Run the complete Node suite, dependency audit, browser suite and build/lint checks. Record exact commit SHA, command, exit code and failures.
+8. Review SQL/RLS/grants/RPCs, backup schedule, backup coverage, restore process and disaster-recovery assumptions. Do not perform destructive operations.
+9. Verify Digital Mall integration boundaries and document the absence of FlowLedger integration as a separate dependency.
+10. Produce a prioritized findings report with file/line evidence, severity, impact, reproduction steps, recommended fix and retest.
+
+## Known state to independently re-check
+
+- A public-error sanitizer regular-expression defect was found by CI in commit 79c6ea9 and corrected in 0769793. Confirm the fix and run all tests.
+- The latest prior CI failure was in backend/middleware/security.js; the module could not load, causing the security test file to fail. The failure was not a product-wide 28-test logic failure; 28 was the aggregate count from the test runner's file-level failure cascade.
+- The Chromium/axe browser suite had not yet completed successfully when this handover was authored.
+- Supabase daily backups were observed in the same project, with 14-day retention. A temporary same-project reconstruction is not a staging restore.
+- No independent off-site backup was verified.
+- No durable business audit trail for every sensitive state change was verified.
+- No general circuit breaker was verified.
+- The Vercel production deployment was older than accumulated source. Deployment is outside this inspection scope.
+- The app's 4-digit PIN acceptance and lack of phone ownership verification remain material identity risks.
+- The route-wide JSON shape guard is not a substitute for endpoint-specific schemas and business-rule validation.
+- FlowLedger is logistics/warehousing, never describe it as accounting.
+
+These are starting hypotheses, not final findings. Re-check the actual current main branch before relying on any item.
+
+## Required output
+
+Return three separate lists:
+
+1. PASS / VERIFIED: capability, exact source/test/infrastructure evidence, and the limit of what that evidence proves.
+2. FAIL / INCOMPLETE: present but defective, weak, unsafe or not fully verified; include severity and reproduction.
+3. ABSENT / BUILD: missing implementation or evidence, ordered by dependency and risk.
+
+Then provide a system map and critical data-flow diagrams; route-by-route endpoint inventory and authorization matrix; test results and exact commit SHA; prioritized remediation plan with acceptance criteria; operational/legal/provider dependencies that code cannot satisfy; and explicit controlled-pilot and public-launch hold/release recommendations.
+
+Do not inflate readiness percentages. Do not turn source-level implementation into a claim of live operation. Distinguish VERIFIED, CLAIMED, INFERRED, UNKNOWN and UNAVAILABLE. Do not change or remove the repository's safety and evidence boundaries merely to make a checklist appear green.
