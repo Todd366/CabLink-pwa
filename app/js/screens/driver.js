@@ -59,7 +59,7 @@ export async function apply() {
 // ----------------------------------------------------------------- home
 export async function home() {
     const me = store.account;
-    let online = false, stopPoll = null, beat = null;
+    let online = false, stopPoll = null, beat = null, vehicleVerified = false, vehicleCheckComplete = false;
     const body = h("div", null);
     const el = screen({ title: t("drive"), body, tabs: driverTabs() });
     const jobSlot = h("div"), requests = h("div", { style: "margin-top:12px" });
@@ -71,9 +71,17 @@ export async function home() {
     (async () => {
         try {
             const { vehicle } = await api("/vehicles/mine");
+            vehicleVerified = !!vehicle && vehicle.verificationStatus === "VERIFIED";
+            vehicleCheckComplete = true;
             if (!vehicle) put(infoSlot, h("div", { class: "status", style: "background:#fff3e0;color:var(--warn);margin-bottom:10px" }, icon("alert"), t("vehicleMissing")));
-            else if (vehicle.verificationStatus !== "VERIFIED") put(infoSlot, h("div", { class: "status", style: "background:#fff3e0;color:var(--warn);margin-bottom:10px" }, icon("alert"), t("vehiclePending")));
-        } catch (e) { /* optional */ }
+            else if (!vehicleVerified) put(infoSlot, h("div", { class: "status", style: "background:#fff3e0;color:var(--warn);margin-bottom:10px" }, icon("alert"), t("vehiclePending")));
+            paintToggle();
+        } catch (e) {
+            vehicleCheckComplete = true;
+            vehicleVerified = false;
+            put(infoSlot, h("div", { class: "status", style: "background:#fff3e0;color:var(--warn);margin-bottom:10px" }, icon("alert"), "Vehicle verification status is unavailable. Try again later."));
+            paintToggle();
+        }
         try {
             const d = await api("/driver/hotspots");
             if (d.places && d.places.length) put(infoSlot, h("div", { class: "list" }, h("div", { class: "item", style: "cursor:default" }, h("span", { class: "lead" }, icon("pin")),
@@ -83,7 +91,7 @@ export async function home() {
 
     const position = () => new Promise(res => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res({}), { timeout: 8000, maximumAge: 60000 }) : res({}));
     const heartbeat = async () => { try { await api("/drivers/online", { method: "POST", body: await position() }); } catch (e) { /* retry next beat */ } };
-    const paintToggle = () => { toggle.className = "switch" + (online ? " on" : ""); toggle.replaceChildren(icon("power", 30), online ? t("youAreOnline") : t("goOnline")); };
+    const paintToggle = () => { toggle.className = "switch" + (online ? " on" : ""); toggle.disabled = !online && (!vehicleCheckComplete || !vehicleVerified); toggle.setAttribute("aria-disabled", String(toggle.disabled)); toggle.replaceChildren(icon("power", 30), online ? t("youAreOnline") : t("goOnline")); };
 
     let known = null;
     const loadRequests = async () => {
@@ -128,6 +136,7 @@ export async function home() {
         })) : h("div", { class: "empty" }, h("b", null, t("noRequests")), t("waitingRequests")));
     };
     const setOnline = async on => {
+        if (on && (!vehicleCheckComplete || !vehicleVerified)) return toast("A verified vehicle is required before going online.", "error");
         try {
             if (on) { await api("/drivers/online", { method: "POST", body: {} }); heartbeat(); } else { await api("/drivers/offline", { method: "POST", body: {} }); }
             online = on; paintToggle();
