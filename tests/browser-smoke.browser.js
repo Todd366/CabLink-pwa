@@ -3,6 +3,7 @@ const assert = require("node:assert");
 const { spawn } = require("child_process");
 const path = require("path");
 const { chromium } = require("@playwright/test");
+const AxeBuilder = require("@axe-core/playwright").default;
 
 const ROOT = path.join(__dirname, "..");
 const PORT = 3210;
@@ -40,6 +41,11 @@ test("browser smoke: load, keyboard, responsive layouts, registration, export an
 
         await page.goto(BASE + "/", { waitUntil: "networkidle" });
         await page.getByRole("heading", { level: 1 }).waitFor();
+        const accessibility = async label => {
+            const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+            assert.deepEqual(results.violations.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(n => n.target) })), [], "accessibility violations on " + label);
+        };
+        await accessibility("welcome");
         assert.equal(await page.locator("img:not([alt])").count(), 0, "every image must have alt text or be explicitly decorative");
         await page.keyboard.press("Tab");
         assert.notEqual(await page.evaluate(() => document.activeElement.tagName), "BODY", "keyboard focus must move to an interactive element");
@@ -55,6 +61,7 @@ test("browser smoke: load, keyboard, responsive layouts, registration, export an
 
         await page.getByRole("button", { name: /get a ride/i }).click();
         await page.getByRole("button", { name: /new here/i }).click();
+        await accessibility("registration");
         await page.getByLabel(/name/i).fill("Browser Test Rider");
         await page.getByLabel(/phone/i).fill("71123456");
         await page.getByLabel(/^pin$/i).fill("1234");
@@ -63,6 +70,7 @@ test("browser smoke: load, keyboard, responsive layouts, registration, export an
         await page.getByRole("link", { name: /account/i }).waitFor({ timeout: 15000 });
         await page.getByRole("link", { name: /account/i }).click();
         await page.getByRole("button", { name: /download my data/i }).waitFor();
+        await accessibility("account");
 
         const downloadPromise = page.waitForEvent("download");
         await page.getByRole("button", { name: /download my data/i }).click();
