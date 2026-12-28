@@ -144,3 +144,16 @@ FlowLedger is logistics and warehousing. CabLink owns transport execution; Digit
 
 **Verification boundary**
 The browser suite does not yet constitute a real-device field test of live GPS, external map tile availability, moving driver markers, routing-provider outages or production traffic. Those still require device/operator acceptance. A passing CI run is not a production deployment or pilot approval.
+
+
+## Whole-app accumulation — 28 December 2026
+
+- Hardened the standalone admin dashboard: API-derived table values and insight summaries are rendered as text nodes, not HTML strings; review actions are delegated and IDs are URL-encoded; keyboard submission, live status feedback, focus visibility and mobile table overflow are supported.
+- Admin authorization middleware now fails closed with controlled service-unavailable responses if identity lookup or the admin-key rate limiter is unavailable.
+- Shared trip tracking now avoids stale HTTP caching, preserves the last known view during transient outages, retries with a bounded delay, stops on invalid/expired links and releases resources on page exit.
+- Trip chat polling now stops on explicit close and ignores responses that arrive after dismissal.
+- Service worker shell cache version advanced to cablink-v52.
+- Added regression assertions for admin safe rendering, chat polling teardown, tracking retry/cleanup and service-worker version.
+- Verification must be read against the exact latest commit. Baseline 09845e92cd488fc1df8aec14c90b52e6dc3bd0d3 passed test run 52328622432 and Pages run 52328620402. Later commits triggered new workflows; do not transfer the earlier pass to newer SHAs.
+- Repository description currently identifies the product as a TESTNET DEMO with simulated rides only and no real passenger trips or payments. This is a scope statement, not evidence that production payment or live transport operations exist.
+- Real-device GPS, operator workflow, live transport, payment settlement, legal/regulatory and public-launch acceptance remain separate gates.
