@@ -176,3 +176,8 @@ The browser suite does not yet constitute a real-device field test of live GPS, 
 - Driver go-online and driver ride operations now require a linked vehicle with VERIFIED status, not only an approved driver role.
 - Admin vehicle updates now reject unknown fields and invalid service class, capacity, make/model, plate and verification status; HTTP errors distinguish invalid input, missing records and persistence failure.
 - Regression checks cover the vehicle gate and admin input validation. Functional revision: 6a2716925e0b2d345221d5e3522e985a4828fa4b. CI pending verification.
+
+## Driver eligibility UX — 28 December 2026
+
+- Driver home disables Go Online until vehicle eligibility is loaded and verified; missing, pending, rejected or unavailable status keeps the control disabled. Server-side checks remain authoritative.
+- Regression test added. Latest functional revision: b6e8f8d5062998d4199a74e47460f135a2937af0. CI pending.
