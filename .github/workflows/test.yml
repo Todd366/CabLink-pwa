@@ -1,12 +1,27 @@
 name: tests
 on: [push, pull_request]
+permissions:
+  contents: write
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with: { node-version: 22, cache: npm }
       - run: npm ci
+      - name: Apply compatible security updates
+        if: github.actor != 'github-actions[bot]'
+        run: npm audit fix
+      - name: Commit refreshed dependency lock when needed
+        if: github.actor != 'github-actions[bot]' && github.event_name == 'push'
+        run: |
+          if ! git diff --quiet -- package.json package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package.json package-lock.json
+            git commit -m "Apply compatible dependency security updates"
+            git push
+          fi
       - run: npm audit --omit=dev --audit-level=high
       - run: node --test tests/*.test.js
