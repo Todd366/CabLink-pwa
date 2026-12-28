@@ -109,7 +109,12 @@ function limit(name, maxAttempts, windowMs) {
                 res.setHeader("Retry-After", String(r.retryAfterSeconds || 60));
                 return fail(res, 429, "Too many requests — try again in " + (r.retryAfterSeconds || 60) + " seconds");
             }
-        } catch (e) { /* limiter must never take the API down */ }
+        } catch (e) {
+            // Security controls fail closed. A storage outage must not
+            // turn a protected endpoint into an unlimited endpoint.
+            console.error("[" + (req.id || "-") + "] rate limiter unavailable:", e);
+            return fail(res, 503, "Security service temporarily unavailable. Please retry shortly.");
+        }
         next();
     };
 }
