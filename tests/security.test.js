@@ -136,3 +136,13 @@ test("public error formatter preserves simple validation messages and hides inte
     assert.equal(sec.publicError(new Error("SUPABASE_SERVICE_ROLE_KEY missing"), "Request failed"), "Request failed");
     assert.equal(sec.publicError(new Error("Error: failed\\n    at handler (/srv/app/server.js:12:2)"), "Request failed"), "Request failed");
 });
+
+
+test("CORS emits allow-origin only for explicitly configured origins", async () => {
+    process.env.CORS_ORIGINS = "https://allowed.example";
+    const allowed = await run(sec.cors, { method: "GET", headers: { origin: "https://allowed.example" } });
+    assert.equal(allowed.res.headers["Access-Control-Allow-Origin"], "https://allowed.example");
+    const denied = await run(sec.cors, { method: "GET", headers: { origin: "https://attacker.example" } });
+    assert.equal(denied.res.headers["Access-Control-Allow-Origin"], undefined);
+    delete process.env.CORS_ORIGINS;
+});
