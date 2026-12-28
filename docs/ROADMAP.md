@@ -26,3 +26,21 @@ Show the driver share on the driver and rider screens once confirmed. Account an
 
 ALIVE LAYER (rules only, no AI model, on-device memory)
 Built: suggestion from repeat trips, usual offer, THB line, driver kept and best time. Everything needs real trips to get smarter, and stays silent until it has them.
+
+
+## Accumulation update — 28 December 2026
+
+Verified source changes on `main`:
+- Production rate limiting now uses a row-locked Supabase RPC instead of a non-atomic read/write sequence. It fails closed when durable storage is unavailable.
+- `/api/ready` checks durable storage modes for the ride, account, driver application, online-driver, vehicle, incident, event and economy-ledger stores. It also verifies the atomic rate-limit migration is installed.
+- Account logout now calls `POST /api/auth/logout`; the backend revokes the bearer session in the configured persistence provider. A regression test confirms the revoked token cannot access `/api/auth/me`.
+- The FlowLedger description in CabLink now says logistics and warehousing. Architecture documentation makes the ownership boundary explicit: FlowLedger owns warehouse/inventory movement; CabLink owns transport execution; Digital Mall owns commerce orders.
+- FlowLedger remains a navigation-only link from CabLink. No authenticated FlowLedger API or event contract was found in the inspected repositories; its current repository documentation says backend API integration is still future work. Do not claim live CabLink↔FlowLedger integration until a versioned contract and end-to-end test exist.
+- GitHub Actions test workflow passed for the latest code commit at the time of this update. This is automated Node test evidence, not a live-browser or production acceptance test.
+- The atomic rate-limit migration was applied to the Supabase project containing the existing `cablink_store` table; the database readiness function returned `true`.
+
+Still open:
+- Deploy the latest `main` commit to Vercel after its build quota is available; the latest observed production deployment predates these accumulated commits.
+- Run the production `/api/ready` check against the new deployment and verify all durable stores and the database RPC from the deployed runtime.
+- Execute browser-level 320/768/1280 viewport, keyboard, screen-reader, contrast, route, and full passenger/driver/delivery workflows.
+- Validate FlowLedger integration only after its backend and event/API contract exist.
