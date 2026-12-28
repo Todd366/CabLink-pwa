@@ -100,8 +100,40 @@ app.get("/api/ready", (req, res) => {
     const problems = [];
     if (sec.IS_PROD) {
         if ((process.env.ADMIN_KEY || "").length < 16) problems.push("ADMIN_KEY missing or shorter than 16 characters");
-        if (process.env.CABLINK_RIDE_PERSISTENCE !== "FIRESTORE" && process.env.CABLINK_RIDE_PERSISTENCE !== "SUPABASE") problems.push("Rides are not using durable storage");
-        if (process.env.CABLINK_ACCOUNT_PERSISTENCE !== "FIRESTORE" && process.env.CABLINK_ACCOUNT_PERSISTENCE !== "SUPABASE") problems.push("Accounts are not using durable storage");
+
+        // Rate limiting is deliberately fail-closed and requires Supabase RPC
+        // storage even when the primary application records use Firestore.
+        if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+            problems.push("Supabase credentials are required for durable atomic rate limiting");
+        }
+
+        const accountMode = process.env.CABLINK_ACCOUNT_PERSISTENCE || "LOCAL";
+        const durableMode = key => process.env[key] || accountMode;
+        const stores = [
+            ["CABLINK_RIDE_PERSISTENCE", "Rides"],
+            ["CABLINK_ACCOUNT_PERSISTENCE", "Accounts"],
+            ["CABLINK_APPLICATION_PERSISTENCE", "Driver applications"],
+            ["CABLINK_DRIVER_PERSISTENCE", "Online driver registry"],
+            ["CABLINK_VEHICLE_PERSISTENCE", "Vehicles"],
+            ["CABLINK_INCIDENT_PERSISTENCE", "Incidents"],
+            ["CABLINK_EVENT_PERSISTENCE", "Operational events"],
+            ["CABLINK_LEDGER_PERSISTENCE", "Economy ledger"]
+        ];
+        for (const [key, label] of stores) {
+            const mode = durableMode(key);
+            if (mode !== "FIRESTORE" && mode !== "SUPABASE") {
+                problems.push(label + " are not using durable storage");
+            }
+        }
+
+        const firestoreNeeded = stores.some(([key]) => durableMode(key) === "FIRESTORE");
+        if (firestoreNeeded && !(
+            process.env.FIREBASE_PROJECT_ID &&
+            process.env.FIREBASE_CLIENT_EMAIL &&
+            process.env.FIREBASE_PRIVATE_KEY
+        )) {
+            problems.push("Firebase Admin credentials are required by one or more Firestore stores");
+        }
     }
     res.status(problems.length ? 503 : 200).json({ ready: problems.length === 0, problems });
 });
