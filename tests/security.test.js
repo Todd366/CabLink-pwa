@@ -110,3 +110,19 @@ test("request-response logger records metadata without credentials or query valu
         console.info = original;
     }
 });
+
+
+test("global JSON body validation rejects non-object and prototype-polluting payloads", async () => {
+    const good = await run(sec.validateJsonBody, { method: "POST", body: { name: "Todd", count: 2 } });
+    assert.equal(good.passed, true);
+    const array = await run(sec.validateJsonBody, { method: "POST", body: [] });
+    assert.equal(array.passed, false);
+    assert.equal(array.res.code, 400);
+    const polluted = JSON.parse('{"__proto__":{"admin":true}}');
+    const attack = await run(sec.validateJsonBody, { method: "PATCH", body: polluted });
+    assert.equal(attack.passed, false);
+    assert.equal(attack.res.code, 400);
+    const tooDeep = { a: { b: { c: { d: { e: { f: { g: { h: { i: true } } } } } } } };
+    const deep = await run(sec.validateJsonBody, { method: "PUT", body: tooDeep });
+    assert.equal(deep.passed, false);
+});
