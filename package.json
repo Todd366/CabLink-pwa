@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node backend/server.js",
     "test": "node --test tests/*.test.js",
-    "treasury:rotate": "node scripts/rotate_treasury_wallet_safe.js"
+    "treasury:rotate": "node scripts/rotate_treasury_wallet_safe.js",
+    "test:browser": "node --test tests/browser-smoke.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",
@@ -29,5 +30,8 @@
     "thobocoin"
   ],
   "author": "Thobo Atlang Mosanako — BSTM Ecosystem",
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "^1.56.1"
+  }
 }
