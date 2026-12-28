@@ -60,10 +60,9 @@ async function base(container, { center = GABORONE, zoom = 12, zoomControl = tru
         return { L, map };
     } catch (e) {
         loading = null;
-        const msg = document.createElement("span"); msg.textContent = "Map not available right now. You can continue without it.";
-        const again = document.createElement("button"); again.type = "button"; again.className = "btn ghost"; again.textContent = "Try the map again";
-        again.onclick = () => { again.disabled = true; again.textContent = "Retrying…"; container.classList.remove("map-off"); container.replaceChildren(); loading = null; base(container, { center, zoom, zoomControl }).then(retry => { if (!retry) again.disabled = false; }); };
-        container.replaceChildren(msg, again);
+        const msg = document.createElement("span");
+        msg.textContent = "Map unavailable right now. Search or enter an address to continue without it.";
+        container.replaceChildren(msg);
         container.classList.add("map-off");
         return null;
     }
@@ -165,6 +164,6 @@ export async function liveMap(container) {
         // Called when the map settles after being moved; gives the centre and zoom. The first call is the current view.
         onView(cb) { const fire = () => { if (destroyed) return; const c = map.getCenter(); container.classList.toggle("zoomed-in", map.getZoom() >= 16); cb({ lat: c.lat, lng: c.lng, zoom: map.getZoom() }); }; map.on("moveend", fire); fire(); return () => map.off("moveend", fire); },
         locate(lat, lng) { if (!destroyed && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) map.setView([lat, lng], 16, { animate: !calm() }); },
-        destroy() { if (destroyed) return; destroyed = true; cars.forEach(c => c.remove()); lms.forEach(m => m.remove()); if (ring) ring.remove(); if (me) me.remove(); map.remove(); }
+        destroy() { if (destroyed) return; destroyed = true; cars.forEach(c => { if (c._glide) cancelAnimationFrame(c._glide); c.remove(); }); lms.forEach(m => m.remove()); if (ring) ring.remove(); if (me) me.remove(); map.remove(); }
     };
 }
