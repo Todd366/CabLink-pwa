@@ -88,3 +88,16 @@ test("vehicle admin authorization fails closed when identity or rate-limit stora
   assert.ok(/key rate limiter unavailable/.test(routes));
   assert.ok(/Admin authentication is temporarily unavailable/.test(routes));
 });
+
+test("driver approval is retry-safe and does not hide partial failures", () => {
+  const service = read("backend/services/driver_application_service.js");
+  const vehicle = read("backend/services/vehicle_service.js");
+  const routes = read("backend/routes/driver_applications_api.js");
+  assert.ok(/\["APPROVED", "REJECTED"\]\.includes\(status\)/.test(service), "only supported review decisions may be stored");
+  assert.ok(/A reviewed application cannot be changed/.test(service), "opposite decisions must be rejected");
+  assert.ok(/await auth\.setRole\(application\.accountId, "APPROVED_DRIVER"\)/.test(service));
+  assert.ok(/await vehicles\.createFromApplication\(/.test(service));
+  assert.ok(!/Vehicle auto-create on approval failed/.test(service), "vehicle creation failures must not be swallowed");
+  assert.ok(/"VEH-" \+ String\(applicationId\)/.test(vehicle), "vehicle identity must remain stable across approval retries");
+  assert.ok(/error\.status === 409/.test(routes) && /Unable to complete driver approval/.test(routes), "review conflicts and dependency failures need distinct HTTP responses");
+});
