@@ -65,7 +65,7 @@ export async function home() {
     const el = screen({ body, tabs: riderTabs(), cls: "stagepage" });
 
     // The map is a screen resource: watches, timers and handlers end with this screen.
-    let mapCtl = null, mapDisposed = false, geoWatch = null, mapRefresh = null, viewOff = null, lastAt = null, lastDriversAt = null, lmCard = null;
+    let mapCtl = null, mapDisposed = false, geoWatch = null, mapRefresh = null, viewOff = null, lastAt = null, lastDriversAt = null, driverSeq = 0, landmarkSeq = 0, lmCard = null;
     const closeLandmark = () => { if (lmCard) { lmCard.remove(); lmCard = null; } };
     const locateButton = h("button", { class: "round maplocate", "aria-label": t("useMyLocation"), title: t("useMyLocation") }, icon("nav", 21));
     locateButton.onclick = () => {
@@ -76,7 +76,6 @@ export async function home() {
     const here = (lat, lng, acc, follow = false) => {
         if (mapDisposed || !mapCtl) return;
         mapCtl.setUser(lat, lng, acc, follow);
-        api("/drivers/nearby?lat=" + lat + "&lng=" + lng).then(({ drivers }) => { if (!mapDisposed && mapCtl) mapCtl.setDrivers(drivers || []); }).catch(() => {});
     };
     const pickLandmark = p => {
         closeLandmark();
@@ -92,11 +91,13 @@ export async function home() {
         if (mapDisposed || !mapCtl) return;
         if (v.zoom >= 14 && (!lastAt || Math.abs(lastAt.lat - v.lat) > 0.006 || Math.abs(lastAt.lng - v.lng) > 0.006)) {
             lastAt = { lat: v.lat, lng: v.lng };
-            api("/geo/landmarks?lat=" + v.lat + "&lng=" + v.lng).then(r => { if (!mapDisposed && mapCtl) mapCtl.setLandmarks(r.places || [], pickLandmark); }).catch(() => {});
+            const seq = ++landmarkSeq;
+            api("/geo/landmarks?lat=" + v.lat + "&lng=" + v.lng).then(r => { if (!mapDisposed && mapCtl && seq === landmarkSeq) mapCtl.setLandmarks(r.places || [], pickLandmark); }).catch(() => {});
         }
         if (!lastDriversAt || Math.abs(lastDriversAt.lat - v.lat) > 0.008 || Math.abs(lastDriversAt.lng - v.lng) > 0.008) {
             lastDriversAt = { lat: v.lat, lng: v.lng };
-            api("/drivers/nearby?lat=" + v.lat + "&lng=" + v.lng).then(({ drivers }) => { if (!mapDisposed && mapCtl) mapCtl.setDrivers(drivers || []); }).catch(() => {});
+            const seq = ++driverSeq;
+            api("/drivers/nearby?lat=" + v.lat + "&lng=" + v.lng).then(({ drivers }) => { if (!mapDisposed && mapCtl && seq === driverSeq) mapCtl.setDrivers(drivers || []); }).catch(() => {});
         }
     };
     if (store.maps) {
@@ -110,8 +111,9 @@ export async function home() {
                 navigator.geolocation.getCurrentPosition(p => here(p.coords.latitude, p.coords.longitude, p.coords.accuracy, true), () => {}, { timeout: 8000, maximumAge: 60000 });
             }
             mapRefresh = setInterval(() => {
-                if (mapDisposed || !mapCtl || !lastAt) return;
-                api("/drivers/nearby?lat=" + lastAt.lat + "&lng=" + lastAt.lng).then(({ drivers }) => { if (!mapDisposed && mapCtl) mapCtl.setDrivers(drivers || []); }).catch(() => {});
+                if (mapDisposed || !mapCtl || !lastDriversAt) return;
+                const seq = ++driverSeq;
+                api("/drivers/nearby?lat=" + lastDriversAt.lat + "&lng=" + lastDriversAt.lng).then(({ drivers }) => { if (!mapDisposed && mapCtl && seq === driverSeq) mapCtl.setDrivers(drivers || []); }).catch(() => {});
             }, 30000);
         });
     } else mapBox.classList.add("stagemap-off");
@@ -130,7 +132,7 @@ export async function home() {
             } else store.setActiveRide(null);
         } catch (e) { if (e.status === 404 || e.status === 403) store.setActiveRide(null); }
     }
-    return { el, dispose: () => { mapDisposed = true; if (geoWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(geoWatch); if (mapRefresh) clearInterval(mapRefresh); if (viewOff) viewOff(); closeLandmark(); if (mapCtl) mapCtl.destroy(); } };
+    return { el, dispose: () => { mapDisposed = true; driverSeq++; landmarkSeq++; if (geoWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(geoWatch); if (mapRefresh) clearInterval(mapRefresh); if (viewOff) viewOff(); closeLandmark(); if (mapCtl) mapCtl.destroy(); } };
 }
 
 // --------------------------------------------------------------- where
