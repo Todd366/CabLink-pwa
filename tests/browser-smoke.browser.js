@@ -33,7 +33,8 @@ test("browser smoke: load, keyboard, responsive layouts, registration, export an
         assert.equal(ready, true, "backend did not become ready: " + serverOutput);
 
         browser = await chromium.launch({ headless: true });
-        const page = await browser.newPage({ viewport: { width: 320, height: 800 } });
+        const context = await browser.newContext({ viewport: { width: 320, height: 800 } });
+        const page = await context.newPage();
         const consoleErrors = [];
         const pageErrors = [];
         page.on("console", msg => { if (msg.type() === "error") consoleErrors.push(msg.text()); });
