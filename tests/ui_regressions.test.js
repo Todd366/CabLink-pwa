@@ -78,8 +78,8 @@ test("account PIN recovery requires the raw admin key, not an ordinary admin ses
 
 test("vehicle records honor the configured Firestore persistence mode", () => {
   const service = read("backend/services/vehicle_service.js");
-  assert.ok(/if \(MODE === "FIRESTORE"\)\s*\{\s*return getFirestoreAdapter\(\)\.list\(FIRESTORE_COLLECTION\)/.test(service));
-  assert.ok(/if \(MODE === "FIRESTORE"\)\s*\{\s*await getFirestoreAdapter\(\)\.write\(FIRESTORE_COLLECTION, vehicle\.id, vehicle\)/.test(service));
+  assert.ok(/if \(MODE === "FIRESTORE"\)\s*\{\s*return getFirestoreAdapter\(\)\.list\(COLLECTION\)/.test(service));
+  assert.ok(/if \(MODE === "FIRESTORE"\)\s*\{\s*await getFirestoreAdapter\(\)\.write\(COLLECTION, vehicle\.id, vehicle\)/.test(service));
 });
 
 test("vehicle admin authorization fails closed when identity or rate-limit storage is unavailable", () => {
