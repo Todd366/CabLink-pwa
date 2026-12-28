@@ -19,28 +19,36 @@ const rateLimiter = require("../services/rate_limiter_service");
 const { adminKeyValid } = require("../middleware/security");
 
 async function requireAdmin(req, res, next) {
-    // Session-token path first — never rate-limited, since a valid
-    // Bearer token isn't a guessable secret and a legitimate admin
-    // making many requests in a session shouldn't get throttled.
-    const account = await auth.accountFromRequest(req);
+    let account;
+    try {
+        account = await auth.accountFromRequest(req);
+    } catch (error) {
+        console.error("[VEHICLE_ADMIN_AUTH] session lookup unavailable:", error);
+        return res.status(503).json({ success: false, error: "Admin authentication is temporarily unavailable" });
+    }
 
     if (account && account.role === "ADMIN") {
         req.adminAccount = account;
         return next();
     }
 
-    // Only the x-admin-key path is actually guessable — one static
-    // shared secret with no other protection.
-    const limit = await rateLimiter.checkAndRecord({
-        key: "admin-key:" + req.ip,
-        maxAttempts: 10,
-        windowMs: 15 * 60 * 1000
-    });
+    let limit;
+    try {
+        limit = await rateLimiter.checkAndRecord({
+            key: "admin-key:" + req.ip,
+            maxAttempts: 10,
+            windowMs: 15 * 60 * 1000
+        });
+    } catch (error) {
+        console.error("[VEHICLE_ADMIN_AUTH] key rate limiter unavailable:", error);
+        return res.status(503).json({ success: false, error: "Admin authentication is temporarily unavailable" });
+    }
     if (!limit.allowed) {
         return res.status(429).json({ success: false, error: "Too many attempts — try again later" });
     }
 
     if (adminKeyValid(req)) {
+        req.adminAccount = null;
         return next();
     }
 
