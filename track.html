@@ -13,17 +13,36 @@ import { coordsFromLabel } from "/app/js/places.js";
 import { etaMinutes } from "/app/js/eta.js";
 const q = new URLSearchParams(location.search), root = document.getElementById("root");
 const STEP = { MATCHING: "Finding a driver", DRIVER_ASSIGNED: "Driver is on the way to pick up", DRIVER_ARRIVED: "Driver has arrived at the pickup", PICKED_UP: "Rider is in the car", STARTED: "On the trip", COMPLETED: "Trip finished safely", CANCELLED: "Trip was cancelled" };
-let map = null, mapBox = null;
+let map = null, mapBox = null, stopped = false, timer = null, delay = 8000;
+let notice = null;
+const showNotice = message => {
+  if (!notice) { notice = h("p", { class: "small muted", role: "status", "aria-live": "polite" }); root.append(notice); }
+  notice.textContent = message || "";
+};
 async function tick() {
   let d;
-  try { const r = await fetch("/api/track?r=" + encodeURIComponent(q.get("r") || "") + "&k=" + encodeURIComponent(q.get("k") || "")); d = await r.json(); if (!r.ok) throw new Error(d.error || "Not available"); }
-  catch (e) { root.replaceChildren(logo(32), h("h1", null, "Link not available"), h("p", { class: "muted" }, e.message)); return false; }
+  try {
+    const r = await fetch("/api/track?r=" + encodeURIComponent(q.get("r") || "") + "&k=" + encodeURIComponent(q.get("k") || ""), { cache: "no-store" });
+    d = await r.json();
+    if (!r.ok) { const error = new Error(d.error || "Not available"); error.status = r.status; throw error; }
+    delay = 8000;
+    showNotice("");
+  } catch (e) {
+    if (e.status === 404 || e.status === 410) {
+      stopped = true;
+      root.replaceChildren(logo(32), h("h1", null, "Link not available"), h("p", { class: "muted" }, e.message));
+      return false;
+    }
+    showNotice("Connection interrupted. Keeping the last trip details and trying again.");
+    delay = Math.min(Math.max(delay * 2, 8000), 30000);
+    return true;
+  }
   const from = coordsFromLabel(d.pickupRaw), to = coordsFromLabel(d.dropoffRaw);
   const eta = d.status === "DRIVER_ASSIGNED" ? etaMinutes(d.driverLocation, from) : null;
   if (!mapBox) {
     mapBox = h("div", { class: "map" });
     root.replaceChildren(logo(32), h("h1", { id: "h" }), h("p", { class: "muted", id: "who" }), mapBox, h("div", { class: "route", id: "route" }), h("p", { class: "small muted", id: "veh", style: "margin-top:14px" }), h("p", { class: "small muted" }, "Shared from CabLink. This page updates by itself."));
-    routeMap(mapBox, { from, to }).then(c => { map = c; });
+    routeMap(mapBox, { from, to }).then(c => { if (stopped) c.destroy(); else map = c; }).catch(() => showNotice("Map unavailable. Trip details will continue updating."));
   }
   document.getElementById("h").textContent = STEP[d.status] || d.status;
   document.getElementById("who").textContent = (d.rider ? d.rider + " is travelling" : "Trip") + (eta ? " · driver about " + eta + " min away" : "");
@@ -33,5 +52,15 @@ async function tick() {
   if (map) map.update({ from, to, driver: d.driverLocation });
   return !d.ended;
 }
-(async function loop() { if (await tick()) setTimeout(loop, 8000); })();
+async function loop() {
+  if (stopped) return;
+  const again = await tick();
+  if (again && !stopped) timer = setTimeout(loop, delay);
+}
+window.addEventListener("pagehide", () => {
+  stopped = true;
+  clearTimeout(timer);
+  if (map) { map.destroy(); map = null; }
+}, { once: true });
+loop();
 </script></body></html>
