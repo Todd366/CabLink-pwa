@@ -176,6 +176,24 @@ async function findSessionByToken(token) {
     return localLoadSessions().find(s => s.tokenHash === token) || null;
 }
 
+async function revokeSession(token) {
+    if (!token || typeof token !== "string") return false;
+    const tokenHash = sha(token);
+    if (MODE === "FIRESTORE") {
+        await getFirestoreAdapter().delete(SESSIONS_COLLECTION, tokenHash);
+        return true;
+    }
+    if (MODE === "SUPABASE") {
+        await getSupabaseAdapter().delete(SESSIONS_COLLECTION, tokenHash);
+        return true;
+    }
+    const sessions = localLoadSessions();
+    const remaining = sessions.filter(session => session.tokenHash !== tokenHash);
+    localSaveSessions(remaining);
+    return remaining.length !== sessions.length;
+}
+
+
 // ------------------------------------------------------------
 // HELPERS
 // ------------------------------------------------------------
@@ -641,6 +659,7 @@ module.exports = {
     resetPin,
     register,
     login,
+    revokeSession,
     accountFromToken,
     accountFromRequest,
     getAccountById,
