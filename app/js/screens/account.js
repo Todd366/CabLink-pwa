@@ -82,6 +82,21 @@ export async function account() {
             row("clock", t("memTitle"), t("memSub"), () => go("/account/memory")),
             row("box", t("ecosystem"), t("ecosystemSub"), () => go("/ecosystem"))),
         section(t("grpAccount"),
+            row("share", "Download my data", "Export your CabLink records as JSON", e => busy(e.currentTarget, async () => {
+                try {
+                    const data = await api("/auth/export");
+                    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+                    const url = URL.createObjectURL(blob);
+                    const link = h("a", { href: url, download: "cablink-my-data.json" });
+                    document.body.append(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    toast("Your data export is ready", "ok");
+                } catch (error) {
+                    toast(error.message || "Unable to export your data", "error");
+                }
+            })),
             row("user", t("name"), me.name, () => {
                 const f = field("nm", t("name"), { value: me.name, maxlength: "60" });
                 const save = h("button", { class: "btn" }, t("save"));
