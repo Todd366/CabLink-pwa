@@ -91,7 +91,7 @@ function rewardSummary(transactions, accountId) {
     const sum = f => Math.round(mine.filter(f).reduce((a, t) => a + (Number(t.amount) || 0), 0) * 100) / 100;
     return {
         confirmed: sum(t => t.status === "CONFIRMED"),
-        pending: sum(t => t.status === "PENDING_TRANSFER"),
+        pending: sum(t => t.status === "PENDING_TRANSFER" || t.status === "PENDING"),
         testMode: sum(t => t.status === "SIMULATION"),
         waiting: sum(t => t.status === "SKIPPED"),
         problem: sum(t => t.status === "FAILED"),
