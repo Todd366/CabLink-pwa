@@ -16,8 +16,12 @@
   .btn-primary{background:var(--gold);color:#1a1200}
   .btn-approve{background:var(--good);color:#022}
   .btn-reject{background:var(--bad);color:#200}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #23293b}
+  .table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{width:100%;min-width:620px;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #23293b;white-space:nowrap}
+  button:focus-visible,input:focus-visible{outline:3px solid #56ccf2;outline-offset:3px}
+  button:disabled{opacity:.55;cursor:wait}
+  @media(max-width:560px){body{padding:14px}.card{padding:12px}#gate{margin:32px auto}}
   .status{padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700}
   .PENDING{background:#3a3010;color:var(--gold)}
   .APPROVED{background:#0f3a24;color:var(--good)}
@@ -44,7 +48,7 @@
 
   <div class="card">
     <strong>Driver Applications</strong>
-    <table id="appsTable"><thead><tr><th>Name</th><th>Phone</th><th>Vehicle</th><th>Status</th><th></th></tr></thead><tbody></tbody></table>
+    <div class="table-wrap"><table id="appsTable"><thead><tr><th>Name</th><th>Phone</th><th>Vehicle</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
   </div>
 
   <div class="card">
@@ -54,7 +58,7 @@
 
   <div class="card">
     <strong>Accounts</strong>
-    <table id="accountsTable"><thead><tr><th>Name</th><th>Phone</th><th>Role</th><th>Created</th></tr></thead><tbody></tbody></table>
+    <div class="table-wrap"><table id="accountsTable"><thead><tr><th>Name</th><th>Phone</th><th>Role</th><th>Created</th></tr></thead><tbody></tbody></table></div>
   </div>
 </div>
 
