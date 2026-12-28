@@ -72,6 +72,22 @@ test("pin screen uses the snapped road point only when it is close, and says wha
 
 test("home map shows how sure the phone's location is", () => {
   const m = read("app/js/map.js"), r = read("app/js/screens/rider.js");
-  assert.ok(/setUser\(lat, lng, accuracy\)/.test(m) && /L\.circle/.test(m));
+  assert.ok(/setUser\(lat, lng, accuracy(?:, follow = false)?\)/.test(m) && /L\.circle/.test(m));
   assert.ok(/p\.coords\.accuracy/.test(r));
+});
+
+test("live map can follow an initial location, refresh markers without recentering, and dispose cleanly", () => {
+  const m = read("app/js/map.js"), r = read("app/js/screens/rider.js");
+  assert.ok(/setUser\(lat, lng, accuracy, follow = false\)/.test(m));
+  assert.ok(/if \(follow \|\| !hasCentered\)/.test(m));
+  assert.ok(/onView\(cb\).*return \(\) => map\.off\("moveend", fire\)/.test(m));
+  assert.ok(/geoWatch = navigator\.geolocation\.watchPosition/.test(r));
+  assert.ok(/clearWatch\(geoWatch\)/.test(r) && /viewOff\(\)/.test(r));
+  assert.ok(/mapRefresh = setInterval/.test(r) && /clearInterval\(mapRefresh\)/.test(r));
+});
+
+test("map library failures offer an in-place retry rather than forcing a full page reload", () => {
+  const m = read("app/js/map.js");
+  assert.ok(/Try the map again/.test(m));
+  assert.ok(!/again\.onclick = \(\) => location\.reload\(\)/.test(m));
 });
