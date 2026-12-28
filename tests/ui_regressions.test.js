@@ -30,3 +30,11 @@ test("every translation key used by a screen exists in English", () => {
   }
   assert.deepEqual(missing, []);
 });
+
+
+test("router presents an accessible loading state and a recoverable safe error state", () => {
+  const r = read("app/js/router.js");
+  assert.ok(/aria-busy/.test(r) && /Loading CabLink/.test(r));
+  assert.ok(/Unable to load this screen/.test(r) && /Try again/.test(r));
+  assert.ok(!/e\.message/.test(r), "internal error messages must not be rendered to users");
+});
