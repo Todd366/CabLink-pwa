@@ -136,7 +136,12 @@ router.post("/admin/driver-applications/:id/approve", requireAdmin, async (req, 
     try {
         res.json({ success: true, application: await applications.setStatus(req.params.id, "APPROVED") });
     } catch (error) {
-        res.status(404).json({ success: false, error: "Requested driver application record was not found" });
+        res.status(error.status || 500).json({
+            success: false,
+            error: error.status === 404 ? "Requested driver application record was not found"
+                : error.status === 400 || error.status === 409 ? error.message
+                : "Unable to complete driver approval"
+        });
     }
 });
 
@@ -144,7 +149,12 @@ router.post("/admin/driver-applications/:id/reject", requireAdmin, async (req, r
     try {
         res.json({ success: true, application: await applications.setStatus(req.params.id, "REJECTED") });
     } catch (error) {
-        res.status(404).json({ success: false, error: "Requested driver application record was not found" });
+        res.status(error.status || 500).json({
+            success: false,
+            error: error.status === 404 ? "Requested driver application record was not found"
+                : error.status === 400 || error.status === 409 ? error.message
+                : "Unable to complete driver rejection"
+        });
     }
 });
 
