@@ -62,7 +62,7 @@ async function base(container, { center = GABORONE, zoom = 12, zoomControl = tru
         loading = null;
         const msg = document.createElement("span"); msg.textContent = "Map not available right now. You can continue without it.";
         const again = document.createElement("button"); again.type = "button"; again.className = "btn ghost"; again.textContent = "Try the map again";
-        again.onclick = () => location.reload();
+        again.onclick = async () => { again.disabled = true; again.textContent = "Loading map…"; container.classList.remove("map-off"); container.replaceChildren(); try { await loadLeaflet(); const retry = await base(container, { center, zoom, zoomControl }); if (!retry) again.disabled = false; } catch (err) { again.disabled = false; again.textContent = "Try the map again"; } };
         container.replaceChildren(msg, again);
         container.classList.add("map-off");
         return null;
@@ -125,18 +125,18 @@ export async function liveMap(container) {
     const m = await base(container, { center: GABORONE, zoom: 13, zoomControl: false });
     if (!m) return { setUser() {}, setDrivers() {}, setLandmarks() {}, onView() {}, destroy() {} };
     const { L, map } = m;
-    let me = null, ring = null;
+    let me = null, ring = null, hasCentered = false, destroyed = false;
     const cars = [], lms = [];
     const you = L.divIcon({ className: "mk mk-me", html: "<span></span>", iconSize: [22, 22], iconAnchor: [11, 11] });
     return {
         // accuracy (metres) draws the soft circle: how sure the phone is. Capped so a bad fix does not flood the map.
-        setUser(lat, lng, accuracy) {
+        setUser(lat, lng, accuracy, follow = false) {\n            if (destroyed || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return;
             if (me) me.setLatLng([lat, lng]); else me = L.marker([lat, lng], { icon: you, interactive: false }).addTo(map);
             const r = Math.min(Math.max(Number(accuracy) || 0, 0), 400);
             if (r >= 10) {
                 if (ring) ring.setLatLng([lat, lng]).setRadius(r); else ring = L.circle([lat, lng], { radius: r, color: "#05667f", weight: 1, opacity: .35, fillColor: "#05667f", fillOpacity: .08, interactive: false }).addTo(map);
             } else if (ring) { ring.remove(); ring = null; }
-            map.setView([lat, lng], r > 120 ? 15 : 16);
+            if (follow || !hasCentered) { map.setView([lat, lng], r > 120 ? 15 : 16); hasCentered = true; }
         },
         // Cars keep their marker between updates, so they glide and turn instead of blinking to a new spot.
         setDrivers(list) {
