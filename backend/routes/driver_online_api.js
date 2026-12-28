@@ -26,7 +26,7 @@ router.get("/drivers/online", sec.requireAuth, async (req, res) => {
         const drivers = await registry.all();
         res.json({ success: true, drivers });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to update driver availability" });
     }
 });
 
@@ -71,7 +71,7 @@ router.post("/drivers/online", sec.requireRole("APPROVED_DRIVER"), async (req, r
         const result = await registry.goOnline(driver);
         res.json({ success: true, driver: result });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to update driver availability" });
     }
 });
 
@@ -88,7 +88,7 @@ router.post("/drivers/offline", sec.requireAuth, async (req, res) => {
         await registry.goOffline(id);
         res.json({ success: true });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to update driver availability" });
     }
 });
 
