@@ -20,7 +20,7 @@ test("README describes the app as it is (no React, Vite or Tailwind)", () => {
 
 test("docs folder holds only current documents", () => {
   const files = fs.readdirSync(path.join(root, "docs"), { withFileTypes: true }).filter(e => e.isFile()).map(e => e.name).sort();
-  assert.deepEqual(files, ["ARCHITECTURE.md", "LAUNCH_CHECKLIST.md", "REALITY_REVIEW.md", "RECOVERY.md", "ROADMAP.md"]);
+  assert.deepEqual(files, ["ARCHITECTURE.md", "CLAUDE_HANDOVER.md", "LAUNCH_CHECKLIST.md", "REALITY_REVIEW.md", "RECOVERY.md", "ROADMAP.md"]);
   assert.ok(!fs.existsSync(path.join(root, "docs/architecture")));
 });
 
