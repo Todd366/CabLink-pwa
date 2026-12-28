@@ -122,7 +122,9 @@ test("global JSON body validation rejects non-object and prototype-polluting pay
     const attack = await run(sec.validateJsonBody, { method: "PATCH", body: polluted });
     assert.equal(attack.passed, false);
     assert.equal(attack.res.code, 400);
-    const tooDeep = { a: { b: { c: { d: { e: { f: { g: { h: { i: true } } } } } } } };
+    const tooDeep = {};
+    let cursor = tooDeep;
+    for (let i = 0; i < 10; i++) { cursor.next = {}; cursor = cursor.next; }
     const deep = await run(sec.validateJsonBody, { method: "PUT", body: tooDeep });
     assert.equal(deep.passed, false);
 });
