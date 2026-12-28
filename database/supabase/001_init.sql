@@ -81,3 +81,68 @@ begin
   );
 end;
 $$;
+
+
+-- ============================================================
+-- ATOMIC RATE LIMITER
+-- ============================================================
+-- Serializes attempts for a given key with a row lock. This avoids
+-- the read/modify/write race that allowed concurrent requests to
+-- exceed a configured limit.
+create or replace function cablink_rate_limit_consume(
+  p_key text,
+  p_max_attempts integer,
+  p_window_ms bigint
+) returns jsonb
+language plpgsql
+as $$
+declare
+  v_now_ms bigint := floor(extract(epoch from clock_timestamp()) * 1000);
+  v_attempts bigint[] := array[]::bigint[];
+  v_recent bigint[] := array[]::bigint[];
+  v_attempt bigint;
+  v_retry integer;
+begin
+  if p_key is null or length(p_key) = 0 or p_max_attempts < 1 or p_window_ms < 1 then
+    raise exception 'Invalid rate-limit parameters';
+  end if;
+
+  insert into cablink_store (collection, id, data)
+  values ('cablink_rate_limits', p_key, jsonb_build_object('attempts', '[]'::jsonb))
+  on conflict (collection, id) do nothing;
+
+  perform 1 from cablink_store
+  where collection = 'cablink_rate_limits' and id = p_key
+  for update;
+
+  select coalesce(array_agg(value::bigint), array[]::bigint[])
+    into v_attempts
+  from cablink_store,
+       lateral jsonb_array_elements_text(coalesce(data->'attempts', '[]'::jsonb)) as attempts(value)
+  where collection = 'cablink_rate_limits' and id = p_key;
+
+  foreach v_attempt in array v_attempts loop
+    if v_now_ms - v_attempt < p_window_ms then
+      v_recent := array_append(v_recent, v_attempt);
+    end if;
+  end loop;
+
+  if cardinality(v_recent) >= p_max_attempts then
+    v_retry := greatest(1, ceil((p_window_ms - (v_now_ms - (select min(x) from unnest(v_recent) as x))) / 1000.0)::integer);
+    update cablink_store
+      set data = jsonb_build_object('attempts', to_jsonb(v_recent)), updated_at = now()
+      where collection = 'cablink_rate_limits' and id = p_key;
+    return jsonb_build_object('allowed', false, 'retryAfterSeconds', v_retry);
+  end if;
+
+  v_recent := array_append(v_recent, v_now_ms);
+  update cablink_store
+    set data = jsonb_build_object('attempts', to_jsonb(v_recent)), updated_at = now()
+    where collection = 'cablink_rate_limits' and id = p_key;
+
+  return jsonb_build_object('allowed', true, 'retryAfterSeconds', 0);
+end;
+$$;
+
+revoke all on function cablink_rate_limit_consume(text, integer, bigint) from public;
+grant execute on function cablink_rate_limit_consume(text, integer, bigint) to service_role;
