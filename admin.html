@@ -64,6 +64,9 @@ const gateStatus = document.getElementById('gateStatus');
 const dashStatus = document.getElementById('dashStatus');
 const unlockButton = document.getElementById('unlockButton');
 
+document.getElementById('adminKey').addEventListener('keydown', event => {
+  if(event.key === 'Enter') unlockButton.click();
+});
 unlockButton.addEventListener('click', () => {
   ADMIN_KEY = document.getElementById('adminKey').value.trim();
   if(!ADMIN_KEY){ gateStatus.textContent = 'Enter your admin key to continue.'; return; }
