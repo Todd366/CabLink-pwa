@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const MODE = process.env.CABLINK_INCIDENT_PERSISTENCE || "LOCAL";
+const MODE = process.env.CABLINK_INCIDENT_PERSISTENCE || process.env.CABLINK_ACCOUNT_PERSISTENCE || "LOCAL";
 const COLLECTION = process.env.CABLINK_INCIDENT_FIRESTORE_COLLECTION || "cablink_incidents";
 const LOCAL_FILE = path.join(__dirname, "..", "data", "incidents.json");
 
