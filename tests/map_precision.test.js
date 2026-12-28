@@ -92,3 +92,11 @@ test("map library failure is non-blocking and does not force a full-page reload"
   assert.ok(/Search or enter an address to continue without it/.test(m));
   assert.ok(!/location\.reload\(\)/.test(m));
 });
+
+test("live rider and driver trip maps cannot recreate timers or map instances after navigation", () => {
+  const r = read("app/js/screens/rider.js"), d = read("app/js/screens/driver.js");
+  assert.ok(/mapGeneration\+\+/.test(r) && /gone \|\| generation !== mapGeneration/.test(r));
+  assert.ok(/gone = true; stop\(\); stopMap\(\)/.test(r));
+  assert.ok(/if \(gone \|\| !el\.isConnected\) \{ c\.destroy\(\); return; \}/.test(d));
+  assert.ok(/gone = true; stop\(\); stopMap\(\)/.test(d));
+});
