@@ -141,6 +141,17 @@ async function list(collection) {
     return (data || []).map(row => row.data);
 }
 
+// Atomically consume a rate-limit slot using a Postgres row lock.
+async function consumeRateLimit(key, maxAttempts, windowMs) {
+    const { data, error } = await db().rpc("cablink_rate_limit_consume", {
+        p_key: String(key),
+        p_max_attempts: maxAttempts,
+        p_window_ms: windowMs
+    });
+    if (error) throw new Error("Supabase rate-limit RPC failed: " + error.message);
+    return data;
+}
+
 // ============================================================
 // DELETE
 // ============================================================
@@ -261,5 +272,6 @@ module.exports = {
     acceptDocument,
     writeIfStatus,
     ledgerMerge,
+    consumeRateLimit,
     status
 };
