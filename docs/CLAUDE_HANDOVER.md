@@ -110,3 +110,12 @@ Verification status:
 - Admin approval/rejection routes now distinguish not-found, invalid/conflicting decisions, and unexpected dependency failures instead of reporting every error as 404.
 - Regression coverage added for decision validation, retry-safe role/vehicle synchronization, stable vehicle identity, and HTTP error mapping.
 - Latest functional commit: 6db17778a85924747cd21f74745811ffac7f5722. CI has not yet returned a workflow run for this revision; do not mark it verified.
+
+## Accumulation — verified-driver operational gate (28 December 2026)
+
+- Added a shared verified-vehicle middleware to the canonical ride routes. Driver-only ride acceptance and counter-offer operations now require both APPROVED_DRIVER role and a vehicle record whose verificationStatus is VERIFIED.
+- Driver go-online now independently checks the linked vehicle record after checking application approval. A driver cannot enter the online registry with a pending, missing or rejected vehicle.
+- Vehicle admin PATCH now validates the request object, rejects unknown fields, validates service class, capacity (integer 1–20), make/model, plate and verification status, and returns 400 for invalid input, 404 for missing vehicle and 500 for unexpected persistence errors.
+- Added regression checks for online/ride vehicle gating and strict vehicle-admin validation.
+- Functional commits: a6ee0506d48b9dd26077da922850f830d76fb8fa; 2d1fe0de64071a29eed84b09eddb4dc6085bf98b; f0f01ddf23ac54967119575e2e3f64e177b9c7e9; 0f437c97757db14a3d41764f303b12af23009dc1; 6a2716925e0b2d345221d5e3522e985a4828fa4b.
+- CI has not yet been checked for this exact functional revision. Do not mark it verified until its workflow completes.
