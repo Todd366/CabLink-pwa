@@ -30,14 +30,17 @@
 
 <div id="gate" class="card">
   <h1>🚕 CabLink Admin</h1>
-  <div class="sub">Enter your admin key to continue.</div>
-  <input id="adminKey" type="password" placeholder="Admin key">
-  <button class="btn-primary" onclick="unlock()">Enter</button>
+  <div class="sub">Use an administrator session key to continue.</div>
+  <label for="adminKey">Admin key</label>
+  <input id="adminKey" type="password" autocomplete="current-password" aria-describedby="gateStatus" placeholder="Admin key">
+  <button id="unlockButton" class="btn-primary" type="button">Enter</button>
+  <p id="gateStatus" class="sub" role="status" aria-live="polite"></p>
 </div>
 
 <div id="dash">
   <h1>🚕 CabLink Admin</h1>
-  <div class="sub">Driver applications and accounts. Third side of the app — didn't exist before this pass.</div>
+  <div class="sub">Operational administration · driver applications, accounts and service insights.</div>
+  <p id="dashStatus" class="sub" role="status" aria-live="polite"></p>
 
   <div class="card">
     <strong>Driver Applications</strong>
@@ -57,74 +60,101 @@
 
 <script>
 let ADMIN_KEY = '';
+const gateStatus = document.getElementById('gateStatus');
+const dashStatus = document.getElementById('dashStatus');
+const unlockButton = document.getElementById('unlockButton');
 
-function unlock(){
+unlockButton.addEventListener('click', () => {
   ADMIN_KEY = document.getElementById('adminKey').value.trim();
-  if(!ADMIN_KEY){ alert('Enter a key'); return; }
-  loadAll();
-}
+  if(!ADMIN_KEY){ gateStatus.textContent = 'Enter your admin key to continue.'; return; }
+  unlockButton.disabled = true;
+  gateStatus.textContent = 'Checking access…';
+  loadAll().finally(() => { unlockButton.disabled = false; });
+});
 
-async function api(path){
-  const res = await fetch(path, { headers: { 'x-admin-key': ADMIN_KEY } });
-  if(res.status === 401){
-    alert('Wrong admin key');
-    throw new Error('unauthorized');
+async function api(path, options = {}){
+  const res = await fetch(path, {
+    ...options,
+    headers: { 'x-admin-key': ADMIN_KEY, ...(options.headers || {}) }
+  });
+  let data = {};
+  try { data = await res.json(); } catch (e) { /* handled below */ }
+  if(!res.ok || data.success === false){
+    const message = typeof data.error === 'string' ? data.error : (res.status === 401 || res.status === 403 ? 'Admin access denied.' : 'Request failed (' + res.status + ').');
+    throw new Error(message);
   }
-  return res.json();
+  return data;
 }
 
 async function loadAll(){
   try{
-    await loadApplications();
-    await loadAccounts();
-    loadInsights();
+    await Promise.all([loadApplications(), loadAccounts()]);
+    await loadInsights();
     document.getElementById('gate').style.display = 'none';
     document.getElementById('dash').style.display = 'block';
-  }catch(e){}
+    dashStatus.textContent = 'Data loaded.';
+  }catch(e){
+    gateStatus.textContent = e.message;
+    dashStatus.textContent = 'Dashboard could not load. Check access and connection, then try again.';
+  }
 }
 
 async function loadApplications(){
   const data = await api('/api/admin/driver-applications');
   const tbody = document.querySelector('#appsTable tbody');
-  tbody.innerHTML = '';
+  tbody.replaceChildren();
   (data.applications || []).forEach(app => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${escapeHtml(app.name)}</td>
-      <td>${escapeHtml(app.phone)}</td>
-      <td>${escapeHtml(app.vehicle)}</td>
-      <td><span class="status ${escapeHtml(app.status)}">${escapeHtml(app.status)}</span></td>
-      <td>${app.status === 'PENDING' ? `
-        <button class="btn-approve" onclick="review('${escapeHtml(app.id)}','approve')">Approve</button>
-        <button class="btn-reject" onclick="review('${escapeHtml(app.id)}','reject')">Reject</button>
-      ` : ''}</td>
-    `;
-    tbody.appendChild(tr);
+    const values = [app.name, app.phone, app.vehicle];
+    values.forEach(value => { const td = document.createElement('td'); td.textContent = value || '—'; tr.appendChild(td); });
+    const statusCell = document.createElement('td');
+    const badge = document.createElement('span');
+    badge.className = 'status ' + (['PENDING','APPROVED','REJECTED'].includes(app.status) ? app.status : '');
+    badge.textContent = app.status || 'UNKNOWN';
+    statusCell.appendChild(badge); tr.appendChild(statusCell);
+    const actions = document.createElement('td');
+    if(app.status === 'PENDING'){
+      for(const [action, label, cls] of [['approve','Approve','btn-approve'],['reject','Reject','btn-reject']]){
+        const button = document.createElement('button');
+        button.type = 'button'; button.className = cls; button.textContent = label;
+        button.dataset.applicationId = String(app.id || '');
+        button.dataset.reviewAction = action;
+        actions.appendChild(button);
+      }
+    }
+    tr.appendChild(actions); tbody.appendChild(tr);
   });
 }
 
 async function loadAccounts(){
   const data = await api('/api/admin/accounts');
   const tbody = document.querySelector('#accountsTable tbody');
-  tbody.innerHTML = '';
+  tbody.replaceChildren();
   (data.accounts || []).forEach(acc => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${escapeHtml(acc.name)}</td>
-      <td>${escapeHtml(acc.phone)}</td>
-      <td>${escapeHtml(acc.role)}</td>
-      <td>${new Date(acc.createdAt).toLocaleDateString()}</td>
-    `;
+    [acc.name, acc.phone, acc.role, acc.createdAt ? new Date(acc.createdAt).toLocaleDateString() : '—'].forEach(value => {
+      const td = document.createElement('td'); td.textContent = value || '—'; tr.appendChild(td);
+    });
     tbody.appendChild(tr);
   });
 }
 
+document.querySelector('#appsTable tbody').addEventListener('click', async event => {
+  const button = event.target.closest('button[data-application-id][data-review-action]');
+  if(!button || button.disabled) return;
+  button.disabled = true;
+  try {
+    await review(button.dataset.applicationId, button.dataset.reviewAction);
+    dashStatus.textContent = 'Application updated.';
+  } catch(e) {
+    dashStatus.textContent = e.message;
+    button.disabled = false;
+  }
+});
+
 async function review(id, action){
-  await fetch(`/api/admin/driver-applications/${id}/${action}`, {
-    method: 'POST',
-    headers: { 'x-admin-key': ADMIN_KEY }
-  });
-  loadApplications();
+  await api('/api/admin/driver-applications/' + encodeURIComponent(id) + '/' + action, { method: 'POST' });
+  await loadApplications();
 }
 
 async function loadInsights(){
