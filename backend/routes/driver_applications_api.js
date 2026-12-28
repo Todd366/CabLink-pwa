@@ -71,7 +71,7 @@ router.get("/drivers/application-status", sec.requireAuth, async (req, res) => {
             status: mine[0] ? mine[0].status : "NONE"
         });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to process driver application request" });
     }
 });
 
@@ -80,7 +80,7 @@ router.post("/drivers/apply", sec.requireAuth, sec.limit("driver-apply", 3, 24 *
         const application = await applications.apply(Object.assign({}, req.body || {}, { name: req.account.name, phone: req.account.phone }));
         res.json({ success: true, application });
     } catch (error) {
-        res.status(400).json({ success: false, error: error.message });
+        res.status(error.status || 400).json({ success: false, error: sec.publicError(error, "Unable to process driver application request") });
     }
 });
 
@@ -91,7 +91,7 @@ router.get("/admin/driver-applications", requireAdmin, async (req, res) => {
             applications: await applications.list(req.query.status)
         });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to process driver application request" });
     }
 });
 
@@ -99,7 +99,7 @@ router.post("/admin/driver-applications/:id/approve", requireAdmin, async (req, 
     try {
         res.json({ success: true, application: await applications.setStatus(req.params.id, "APPROVED") });
     } catch (error) {
-        res.status(404).json({ success: false, error: error.message });
+        res.status(404).json({ success: false, error: "Requested driver application record was not found" });
     }
 });
 
@@ -107,7 +107,7 @@ router.post("/admin/driver-applications/:id/reject", requireAdmin, async (req, r
     try {
         res.json({ success: true, application: await applications.setStatus(req.params.id, "REJECTED") });
     } catch (error) {
-        res.status(404).json({ success: false, error: error.message });
+        res.status(404).json({ success: false, error: "Requested driver application record was not found" });
     }
 });
 
@@ -115,7 +115,7 @@ router.get("/admin/accounts", requireAdmin, async (req, res) => {
     try {
         res.json({ success: true, accounts: await auth.allAccounts() });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to process driver application request" });
     }
 });
 
@@ -141,7 +141,7 @@ router.post("/admin/accounts/:id/reset-pin", requireAdmin, async (req, res) => {
         console.log("[ADMIN] PIN reset for", target.id, "by", admin ? admin.id : "?");
         res.json({ success: true, pin, name: target.name, phone: target.phone });
     } catch (error) {
-        res.status(400).json({ success: false, error: error.message });
+        res.status(error.status || 400).json({ success: false, error: sec.publicError(error, "Unable to process driver application request") });
     }
 });
 
@@ -182,7 +182,7 @@ router.post("/admin/bootstrap", async (req, res) => {
         const updated = await auth.setRole(account.id, "ADMIN");
         res.json({ success: true, account: updated });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to process driver application request" });
     }
 });
 
