@@ -44,3 +44,80 @@ Still open:
 - Run the production `/api/ready` check against the new deployment and verify all durable stores and the database RPC from the deployed runtime.
 - Execute browser-level 320/768/1280 viewport, keyboard, screen-reader, contrast, route, and full passenger/driver/delivery workflows.
 - Validate FlowLedger integration only after its backend and event/API contract exist.
+
+
+## Engineering readiness accumulation — 28 December 2026
+
+### Verified implementation and evidence
+
+- Global API JSON body-shape limits now reject arrays, primitives, excessive nesting, oversized strings/arrays/objects, and prototype-polluting keys. This is a baseline for all API mutations; it does not replace endpoint-specific required-field and range validation.
+- Request/response logging records request ID, method, path, status, duration and content length. It intentionally excludes request bodies, query strings, authorization headers and cookies.
+- API error responses in authentication, driver applications, vehicles, safety, marketplace, driver availability, wallets, push, announcements and settlements have been changed to avoid returning raw internal errors. A shared public-error formatter rejects likely secrets, stack traces and filesystem/database details.
+- CORS emits an allow-origin header only for exact configured origins. Vercel ingress trust is restricted to one proxy hop rather than the entire forwarded chain.
+- Production rate limiting is atomic in Supabase. A live concurrency check sent 12 simultaneous attempts against a four-attempt limit: exactly four were allowed and eight rejected. The test key was removed afterwards.
+- A SQL injection probe passed through the parameterized rate-limit RPC; the canonical store table remained present.
+- Supabase reported row-level security and forced row-level security enabled for both `cablink_store` and `cablink_backup`; no public table policies were present. Table grants observed were limited to the database owner and `service_role`.
+- The daily backup job is active at 02:10 UTC. Its latest scheduled run on 28 December succeeded. The updated backup function snapshots all durable collections while deliberately excluding sessions, rate-limit counters and locks. A manual run produced 100 records across eight collections for 28 December.
+- A transaction-scoped temporary restore reconstruction read all 100 rows across eight collections from that snapshot and matched the source count. This is a same-project restore verification, **not** a staging-project restore.
+- Authenticated JSON data export is implemented and has a download action in Account. The export excludes PIN hashes/salts, session tokens, private keys and push credentials. The automated API test passed.
+- Logout now revokes the server-side session. The regression test verifies that the old bearer token is rejected.
+- The API test suite includes a 12-user simultaneous authenticated-read smoke test and ride-state race tests. The 12-user test passed in GitHub Actions.
+- The frontend router now presents an accessible loading state and a retryable, non-sensitive error state.
+- A BEP-20 executor now checks recipient and contract addresses, expected chain ID (BSC Testnet 97 by default), deployed bytecode, receipt status and pending confirmation. The UI and reward summary recognise pending transfers. No real transfer was executed.
+- Vercel project Node version was aligned to 22.x, matching package engines. Source-map protection was enabled at project level.
+- Dependency remediation updated the lockfile to patched versions, including Express 4.22.3. A full npm audit on the dependency tree before the later axe test dependency reported zero vulnerabilities. The final workflow re-audit is still pending.
+
+### Current three-way readiness diff
+
+**PASS — source or infrastructure evidence observed**
+- Central frontend rendering and navigation; loading and retryable error states.
+- Shared API error handling, request IDs, structured request/response metadata logging.
+- Global JSON object/shape limits and existing endpoint-specific validation on core workflows.
+- Exact-origin CORS allowlist behaviour in middleware.
+- PIN hashing with scrypt; bearer tokens stored as SHA-256 hashes; 30-day session expiry enforcement.
+- Role checks and ownership checks on protected workflows.
+- Server-side logout/session revocation.
+- Parameterized Supabase adapter operations; row-locked atomic rate limiter.
+- Conditional ride-state writes and race-conflict handling.
+- Daily in-database backup schedule and latest successful snapshot.
+- User data export endpoint and Account download action.
+- Versioned rate-limiter migration and rollback SQL.
+- Automated Node test suite and 12-user concurrent authenticated-read test (latest observed completed run passed).
+
+**FAIL — present but incomplete or not fully proven**
+- Account PIN remains four to six digits, with four digits accepted; scrypt protects the stored value, but the minimum credential strength is weak and phone ownership verification is not implemented.
+- Global JSON shape validation does not yet prove every endpoint's required fields, types and ranges have a dedicated schema.
+- Responsive layout, keyboard use and WCAG contrast have browser/axe automation being added; final browser run has not completed.
+- Request logging is metadata-only; it is not a full business audit trail for every state-changing action.
+- Production database credentials and storage modes exist in Vercel environment metadata, but the latest deployed runtime has not been checked against the expanded readiness route.
+- Backups are in the same Supabase project and retained for 14 days; there is no verified independent off-site copy.
+- Temporary restore reconstruction succeeded, but no isolated staging-project restore has been performed.
+- Concurrency coverage proves 12 authenticated reads, atomic rate limiting and ride-state race rejection; it does not yet prove ten-plus production users across all writes or crash recovery mid-transaction.
+- Graceful shutdown and Firestore cleanup are implemented; final process-level shutdown test is still in the browser workflow.
+- Dependency retry/backoff exists; a general circuit breaker for dependent services is not implemented.
+- The browser smoke and WCAG 2.1 AA suite is being executed in CI; final result is pending.
+- Vercel Node 22.x and protected source maps are configured, but the latest main commit is not yet confirmed as the production deployment. The last inspected production deployment was on an earlier commit.
+- HTTPS is provided by Vercel's hosting edge, but an HTTP-to-HTTPS live redirect smoke test has not been completed.
+- THB remains simulation/testnet-first. No production contract address was configured or verified on BscScan; no local/deployed ABI equality proof was recorded. The app accepts a wallet address rather than connecting a browser wallet, so wallet rejection/wrong-network UI tests are not applicable to the current flow.
+
+**ABSENT — remaining build and verification queue**
+1. Complete route-by-route request schemas for every endpoint, including required fields, types, ranges and unknown-field policy.
+2. Run and pass the final Chromium browser suite at 320, 768 and 1280 px, including no-console-error, internal navigation, export, login/logout and accessibility checks.
+3. Complete a full keyboard and screen-reader audit on every screen and interactive component.
+4. Add a durable business audit trail for sensitive state-changing actions, distinct from HTTP request logs.
+5. Add an isolated staging environment and perform a real restore from a selected daily snapshot.
+6. Establish and verify an independent off-site backup/export, separate from the primary Supabase project.
+7. Run production-like 10+ concurrent-user write/load tests and conflicting updates across rides, accounts, vehicles, settlements and inventory-related events.
+8. Add process-crash/fault-injection tests for in-flight writes and recovery.
+9. Add circuit breakers and bounded retry policies for external service dependencies.
+10. Complete deployed-runtime readiness and post-deploy smoke tests against the latest production commit.
+11. Complete the HTTP-to-HTTPS redirect check and confirm production source-map access is blocked.
+12. Verify a real THB contract address on BscScan, compare the deployed ABI with the repository ABI, and test wrong-chain/rejected-wallet flows if a browser-wallet integration is introduced.
+13. Verify the full transaction lifecycle against the intended testnet contract, including pending, confirmed and reverted outcomes.
+14. Add a formal backup/restore drill record and disaster-recovery sign-off.
+
+### Deployment and integration boundary
+
+The last inspected Vercel production deployment was READY but referenced an earlier Git commit. The latest accumulated main-branch changes have not yet been confirmed deployed. Vercel deployment quota previously prevented creating a deployment for the current source. Do not treat GitHub Actions success as production deployment or live acceptance.
+
+FlowLedger is logistics and warehousing. CabLink owns transport execution; Digital Mall owns commerce orders. CabLink currently has no verified authenticated FlowLedger API/event integration. The FlowLedger repository inspected for this audit still documents localStorage-backed application state and future backend integration. The CabLink ecosystem link is navigation only.
