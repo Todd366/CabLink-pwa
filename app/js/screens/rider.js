@@ -72,7 +72,6 @@ export async function home() {
         if (!mapCtl || !navigator.geolocation) return toast(t("locationDenied"), "error");
         navigator.geolocation.getCurrentPosition(p => mapCtl && mapCtl.locate(p.coords.latitude, p.coords.longitude), () => toast(t("locationDenied"), "error"), { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
     };
-    body.append(locateButton);
     const here = (lat, lng, acc, follow = false) => {
         if (mapDisposed || !mapCtl) return;
         mapCtl.setUser(lat, lng, acc, follow);
@@ -101,6 +100,7 @@ export async function home() {
         }
     };
     if (store.maps) {
+        body.append(locateButton);
         liveMap(mapBox).then(ctl => {
             if (mapDisposed) { ctl.destroy(); return; }
             mapCtl = ctl;
