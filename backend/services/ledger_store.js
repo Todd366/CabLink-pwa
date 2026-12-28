@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const MODE = process.env.CABLINK_LEDGER_PERSISTENCE || "LOCAL";
+const MODE = process.env.CABLINK_LEDGER_PERSISTENCE || process.env.CABLINK_ACCOUNT_PERSISTENCE || "LOCAL";
 const LEDGER_FILE = path.join(__dirname, "..", "data", "economy_ledger.json");
 const COLLECTION = "economy_ledger";
 const DOC_ID = "main";
