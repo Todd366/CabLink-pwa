@@ -163,3 +163,10 @@ The browser suite does not yet constitute a real-device field test of live GPS, 
 - PIN recovery now requires the raw admin bootstrap key, not merely an authenticated ADMIN session; attempts are rate-limited and authorization fails closed on limiter failure.
 - Vehicle persistence now honours FIRESTORE through the Firestore adapter rather than falling through to local JSON. Vehicle-admin identity and rate-limit storage failures return controlled 503 responses.
 - Regression tests added for these behaviours. Latest code revision: 47e01c6326827e0cbb18181fb327cbedefd10399. CI status for this latest revision is pending/unavailable; the prior revision 379d37f7c6870afa407df368f4fe8dd9a7fb7f7f passed CI.
+
+## Driver approval lifecycle hardening
+
+- Approval/rejection decisions are validated; conflicting post-review decisions return 409. Same-decision retries repair downstream work.
+- Approval role and vehicle synchronization must succeed before APPROVED is persisted; failures are surfaced for retry rather than swallowed.
+- Application-derived vehicle IDs are stable across retries. Admin routes distinguish 404, 400/409 and unexpected 500 errors.
+- Regression tests added. Latest functional revision: 6db17778a85924747cd21f74745811ffac7f5722. CI pending/unavailable.
