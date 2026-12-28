@@ -57,3 +57,13 @@ test("standalone admin dashboard uses safe DOM text rendering and reports author
   assert.ok(/role: 'status'|role="status"/.test(admin) && /Admin access denied/.test(admin));
   assert.ok(!/onclick="review\(/.test(admin), "review actions must use delegated event listeners");
 });
+
+
+test("admin insights avoid HTML injection and trip chat stops polling on explicit close", () => {
+  const admin = read("admin.html");
+  const common = read("app/js/screens/common.js");
+  assert.ok(!/\.innerHTML\s*=/.test(admin), "admin dashboard must not build HTML from API data");
+  assert.ok(/replaceChildren\(\)/.test(admin) && /textContent = label/.test(admin));
+  assert.ok(/clearInterval\(timer\)/.test(common), "closing trip chat must stop its polling timer");
+  assert.ok(/closeSheet\(\)/.test(common), "chat close wrapper must close the sheet after stopping polling");
+});
