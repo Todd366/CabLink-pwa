@@ -53,8 +53,10 @@ function requestResponseLog(req, res, next) {
         else if (res.statusCode >= 400) console.warn(line);
         else console.info(line);
     };
-    res.once("finish", finish);
-    res.once("close", finish);
+    if (typeof res.once === "function") {
+        res.once("finish", finish);
+        res.once("close", finish);
+    }
     next();
 }
 
