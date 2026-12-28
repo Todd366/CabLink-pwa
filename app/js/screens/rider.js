@@ -64,33 +64,55 @@ export async function home() {
         sheet);
     const el = screen({ body, tabs: riderTabs(), cls: "stagepage" });
 
-    // The map, your position and the drivers around you.
+    // The map is a screen resource: watches, timers and handlers end with this screen.
+    let mapCtl = null, mapDisposed = false, geoWatch = null, mapRefresh = null, viewOff = null, lastAt = null, lastDriversAt = null, lmCard = null;
+    const closeLandmark = () => { if (lmCard) { lmCard.remove(); lmCard = null; } };
+    const locateButton = h("button", { class: "round maplocate", "aria-label": t("useMyLocation"), title: t("useMyLocation") }, icon("nav", 21));
+    locateButton.onclick = () => {
+        if (!mapCtl || !navigator.geolocation) return toast(t("locationDenied"), "error");
+        navigator.geolocation.getCurrentPosition(p => mapCtl && mapCtl.locate(p.coords.latitude, p.coords.longitude), () => toast(t("locationDenied"), "error"), { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+    };
+    body.append(locateButton);
+    const here = (lat, lng, acc, follow = false) => {
+        if (mapDisposed || !mapCtl) return;
+        mapCtl.setUser(lat, lng, acc, follow);
+        api("/drivers/nearby?lat=" + lat + "&lng=" + lng).then(({ drivers }) => { if (!mapDisposed && mapCtl) mapCtl.setDrivers(drivers || []); }).catch(() => {});
+    };
+    const pickLandmark = p => {
+        closeLandmark();
+        const place = { name: p.name, region: t("lm_" + p.type), lat: p.lat, lng: p.lng };
+        lmCard = h("div", { class: "lmcard" }, h("button", { class: "lmx", "aria-label": t("back"), onClick: closeLandmark }, "\u00d7"),
+            h("b", null, p.name), h("small", null, t("lm_" + p.type)),
+            h("div", { class: "lmact" },
+                h("button", { class: "btn", onClick: () => { closeLandmark(); pick(place); } }, t("lmGo")),
+                h("button", { class: "btn ghost", onClick: () => { closeLandmark(); draft.pickup = place; store.saveDraft(draft); startTask("ride"); } }, t("lmPickup"))));
+        body.append(lmCard);
+    };
+    const refreshMapArea = v => {
+        if (mapDisposed || !mapCtl) return;
+        if (v.zoom >= 14 && (!lastAt || Math.abs(lastAt.lat - v.lat) > 0.006 || Math.abs(lastAt.lng - v.lng) > 0.006)) {
+            lastAt = { lat: v.lat, lng: v.lng };
+            api("/geo/landmarks?lat=" + v.lat + "&lng=" + v.lng).then(r => { if (!mapDisposed && mapCtl) mapCtl.setLandmarks(r.places || [], pickLandmark); }).catch(() => {});
+        }
+        if (!lastDriversAt || Math.abs(lastDriversAt.lat - v.lat) > 0.008 || Math.abs(lastDriversAt.lng - v.lng) > 0.008) {
+            lastDriversAt = { lat: v.lat, lng: v.lng };
+            api("/drivers/nearby?lat=" + v.lat + "&lng=" + v.lng).then(({ drivers }) => { if (!mapDisposed && mapCtl) mapCtl.setDrivers(drivers || []); }).catch(() => {});
+        }
+    };
     if (store.maps) {
         liveMap(mapBox).then(ctl => {
-            // Landmarks: fetched when the map settles on a new area, zoomed in enough to be useful.
-            let lastAt = null, lmCard = null;
-            const closeCard = () => { if (lmCard) { lmCard.remove(); lmCard = null; } };
-            const pickLandmark = p => {
-                closeCard();
-                const place = { name: p.name, region: t("lm_" + p.type), lat: p.lat, lng: p.lng };
-                lmCard = h("div", { class: "lmcard" }, h("button", { class: "lmx", "aria-label": t("back"), onClick: closeCard }, "\u00d7"),
-                    h("b", null, p.name), h("small", null, t("lm_" + p.type)),
-                    h("div", { class: "lmact" },
-                        h("button", { class: "btn", onClick: () => { closeCard(); pick(place); } }, t("lmGo")),
-                        h("button", { class: "btn ghost", onClick: () => { closeCard(); draft.pickup = place; store.saveDraft(draft); startTask("ride"); } }, t("lmPickup"))));
-                body.append(lmCard);
-            };
-            ctl.onView(v => {
-                if (v.zoom < 14) return;
-                if (lastAt && Math.abs(lastAt.lat - v.lat) < 0.006 && Math.abs(lastAt.lng - v.lng) < 0.006) return;
-                lastAt = { lat: v.lat, lng: v.lng };
-                api("/geo/landmarks?lat=" + v.lat + "&lng=" + v.lng).then(r => ctl.setLandmarks(r.places || [], pickLandmark)).catch(() => {});
-            });
-            const here = (lat, lng, acc) => {
-                ctl.setUser(lat, lng, acc);
-                api("/drivers/nearby?lat=" + lat + "&lng=" + lng).then(({ drivers }) => ctl.setDrivers(drivers || [])).catch(() => {});
-            };
-            if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => here(p.coords.latitude, p.coords.longitude, p.coords.accuracy), () => {}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 120000 });
+            if (mapDisposed || !el.isConnected) { ctl.destroy(); return; }
+            mapCtl = ctl;
+            viewOff = ctl.onView(refreshMapArea);
+            if (navigator.geolocation && navigator.geolocation.watchPosition) {
+                geoWatch = navigator.geolocation.watchPosition(p => here(p.coords.latitude, p.coords.longitude, p.coords.accuracy), () => {}, { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 });
+            } else if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(p => here(p.coords.latitude, p.coords.longitude, p.coords.accuracy, true), () => {}, { timeout: 8000, maximumAge: 60000 });
+            }
+            mapRefresh = setInterval(() => {
+                if (mapDisposed || !mapCtl || !lastAt) return;
+                api("/drivers/nearby?lat=" + lastAt.lat + "&lng=" + lastAt.lng).then(({ drivers }) => { if (!mapDisposed && mapCtl) mapCtl.setDrivers(drivers || []); }).catch(() => {});
+            }, 30000);
         });
     } else mapBox.classList.add("stagemap-off");
 
@@ -108,7 +130,7 @@ export async function home() {
             } else store.setActiveRide(null);
         } catch (e) { if (e.status === 404 || e.status === 403) store.setActiveRide(null); }
     }
-    return { el };
+    return { el, dispose: () => { mapDisposed = true; if (geoWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(geoWatch); if (mapRefresh) clearInterval(mapRefresh); if (viewOff) viewOff(); closeLandmark(); if (mapCtl) mapCtl.destroy(); } };
 }
 
 // --------------------------------------------------------------- where
@@ -179,7 +201,7 @@ export function pin({ kind }) {
     const name = h("b", null, t("locating")), region = h("small", null, ""), snapNote = h("small", { class: "snapnote" }, "");
     const use = h("button", { class: "btn go", disabled: true }, t("useSpot"));
     const locate = h("button", { class: "round locate", "aria-label": t("useMyLocation") }, icon("nav", 22));
-    let ctl = null, spot = null, found = null, seq = 0, timer = null;
+    let ctl = null, disposed = false, spot = null, found = null, seq = 0, timer = null;
     const moved = p => {
         spot = p; found = null; use.disabled = true; name.textContent = t("locating"); region.textContent = ""; snapNote.textContent = "";
         clearTimeout(timer);
@@ -219,11 +241,12 @@ export function pin({ kind }) {
     const start = (isDest ? draft.dest : draft.pickup);
     const open = start && start.lat != null ? start : null;
     pinPicker(mapBox, open, moved).then(c => {
+        if (disposed || !el.isConnected) { if (c) c.destroy(); return; }
         ctl = c;
         if (!c) { mapBox.classList.add("stagemap-off"); name.textContent = t("mapOff"); return; }
         if (!open && navigator.geolocation) navigator.geolocation.getCurrentPosition(pos => c.locate(pos.coords.latitude, pos.coords.longitude), () => {}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 120000 });
     });
-    return { el, dispose: () => { clearTimeout(timer); ctl && ctl.destroy(); } };
+    return { el, dispose: () => { disposed = true; seq++; clearTimeout(timer); ctl && ctl.destroy(); } };
 }
 
 // ---------------------------------------------------------------- trip
