@@ -96,7 +96,7 @@ app.get(
     healthResponse
 );
 
-app.get("/api/ready", (req, res) => {
+app.get("/api/ready", async (req, res) => {
     const problems = [];
     if (sec.IS_PROD) {
         if ((process.env.ADMIN_KEY || "").length < 16) problems.push("ADMIN_KEY missing or shorter than 16 characters");
@@ -105,6 +105,13 @@ app.get("/api/ready", (req, res) => {
         // storage even when the primary application records use Firestore.
         if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
             problems.push("Supabase credentials are required for durable atomic rate limiting");
+        } else {
+            try {
+                const rateLimitReady = await require("../supabase/supabase_adapter").rateLimitReady();
+                if (!rateLimitReady) problems.push("Atomic rate-limit migration is not installed");
+            } catch (error) {
+                problems.push("Atomic rate-limit storage is unavailable");
+            }
         }
 
         const accountMode = process.env.CABLINK_ACCOUNT_PERSISTENCE || "LOCAL";
