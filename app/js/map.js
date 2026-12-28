@@ -62,7 +62,7 @@ async function base(container, { center = GABORONE, zoom = 12, zoomControl = tru
         loading = null;
         const msg = document.createElement("span"); msg.textContent = "Map not available right now. You can continue without it.";
         const again = document.createElement("button"); again.type = "button"; again.className = "btn ghost"; again.textContent = "Try the map again";
-        again.onclick = async () => { again.disabled = true; again.textContent = "Loading map…"; container.classList.remove("map-off"); container.replaceChildren(); try { await loadLeaflet(); const retry = await base(container, { center, zoom, zoomControl }); if (!retry) again.disabled = false; } catch (err) { again.disabled = false; again.textContent = "Try the map again"; } };
+        again.onclick = () => { again.disabled = true; again.textContent = "Retrying…"; container.classList.remove("map-off"); container.replaceChildren(); loading = null; base(container, { center, zoom, zoomControl }).then(retry => { if (!retry) again.disabled = false; }); };
         container.replaceChildren(msg, again);
         container.classList.add("map-off");
         return null;
@@ -130,7 +130,8 @@ export async function liveMap(container) {
     const you = L.divIcon({ className: "mk mk-me", html: "<span></span>", iconSize: [22, 22], iconAnchor: [11, 11] });
     return {
         // accuracy (metres) draws the soft circle: how sure the phone is. Capped so a bad fix does not flood the map.
-        setUser(lat, lng, accuracy, follow = false) {\n            if (destroyed || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return;
+        setUser(lat, lng, accuracy, follow = false) {
+            if (destroyed || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return;
             if (me) me.setLatLng([lat, lng]); else me = L.marker([lat, lng], { icon: you, interactive: false }).addTo(map);
             const r = Math.min(Math.max(Number(accuracy) || 0, 0), 400);
             if (r >= 10) {
@@ -140,6 +141,8 @@ export async function liveMap(container) {
         },
         // Cars keep their marker between updates, so they glide and turn instead of blinking to a new spot.
         setDrivers(list) {
+            if (destroyed || !Array.isArray(list)) return;
+            list = list.filter(d => Number.isFinite(Number(d.lat)) && Number.isFinite(Number(d.lng)));
             const olds = cars.map(c => c.getLatLng()), news = list.map(d => ({ lat: d.lat, lng: d.lng }));
             const match = matchCars(olds, news), taken = new Set();
             const next = [];
@@ -152,6 +155,7 @@ export async function liveMap(container) {
         },
         // Real places from the server. Tapping one calls onPick(place). Labels show only when zoomed in.
         setLandmarks(list, onPick) {
+            if (destroyed || !Array.isArray(list)) return;
             lms.splice(0).forEach(m => m.remove());
             list.forEach(p => {
                 const icon = L.divIcon({ className: "mk mk-lm lm-" + p.type, html: "<span>" + LM_ICON[p.type] + "</span><b>" + p.name.replace(/[<>&]/g, "") + "</b>", iconSize: [24, 24], iconAnchor: [12, 12] });
@@ -159,7 +163,8 @@ export async function liveMap(container) {
             });
         },
         // Called when the map settles after being moved; gives the centre and zoom. The first call is the current view.
-        onView(cb) { const fire = () => { const c = map.getCenter(); container.classList.toggle("zoomed-in", map.getZoom() >= 16); cb({ lat: c.lat, lng: c.lng, zoom: map.getZoom() }); }; map.on("moveend", fire); fire(); },
-        destroy: () => map.remove()
+        onView(cb) { const fire = () => { if (destroyed) return; const c = map.getCenter(); container.classList.toggle("zoomed-in", map.getZoom() >= 16); cb({ lat: c.lat, lng: c.lng, zoom: map.getZoom() }); }; map.on("moveend", fire); fire(); return () => map.off("moveend", fire); },
+        locate(lat, lng) { if (!destroyed && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) map.setView([lat, lng], 16, { animate: !calm() }); },
+        destroy() { if (destroyed) return; destroyed = true; cars.forEach(c => c.remove()); lms.forEach(m => m.remove()); if (ring) ring.remove(); if (me) me.remove(); map.remove(); }
     };
 }
