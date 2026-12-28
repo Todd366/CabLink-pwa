@@ -377,21 +377,23 @@ export function ride({ id }) {
     const holder = h("div", null);
     const actions = h("div", { style: "display:grid;gap:10px" });
     const el = screen({ title: t("ride"), back: () => go("/rider/home"), body: holder, actions });
-    let lastKey = "", startedAt = Date.now(), banner = null, mapCtl = null, locTimer = null, etaTimer = null;
+    let lastKey = "", startedAt = Date.now(), banner = null, mapCtl = null, locTimer = null, etaTimer = null, mapGeneration = 0, gone = false;
     const startEta = (r, line) => {
         const to = coordsFromLabel(r.pickup);
         if (!to) return;
-        const tick = async () => { try { const { location } = await api("/rides/" + encodeURIComponent(id) + "/driver-location"); const m = etaMinutes(location, to); line.textContent = m ? t("etaAbout", { n: m }) : ""; } catch (e) { /* keep last value */ } };
+        const tick = async () => { try { const { location } = await api("/rides/" + encodeURIComponent(id) + "/driver-location"); if (gone) return; const m = etaMinutes(location, to); line.textContent = m ? t("etaAbout", { n: m }) : ""; } catch (e) { /* keep last value */ } };
         tick(); etaTimer = setInterval(tick, 10000);
     };
-    const stopMap = () => { if (etaTimer) clearInterval(etaTimer); etaTimer = null; if (locTimer) clearInterval(locTimer); locTimer = null; if (mapCtl) { mapCtl.destroy(); mapCtl = null; } };
+    const stopMap = () => { mapGeneration++; if (etaTimer) clearInterval(etaTimer); etaTimer = null; if (locTimer) clearInterval(locTimer); locTimer = null; if (mapCtl) { mapCtl.destroy(); mapCtl = null; } };
     const startMap = (r, box) => {
         const from = coordsFromLabel(r.pickup), to = coordsFromLabel(r.dropoff);
+        const generation = ++mapGeneration;
         routeMap(box, { from, to }).then(c => {
+            if (gone || generation !== mapGeneration) { c.destroy(); return; }
             mapCtl = c;
             let line = null;
-            if (from && to) api("/geo/route?fromLat=" + from.lat + "&fromLng=" + from.lng + "&toLat=" + to.lat + "&toLng=" + to.lng).then(rt => { line = rt.geometry; c.update({ from, to, route: line }); }).catch(() => {});
-            const tick = async () => { try { const { location } = await api("/rides/" + encodeURIComponent(id) + "/driver-location"); c.update({ from, to, driver: location, route: line }); } catch (e) { /* keep last position */ } };
+            if (from && to) api("/geo/route?fromLat=" + from.lat + "&fromLng=" + from.lng + "&toLat=" + to.lat + "&toLng=" + to.lng).then(rt => { if (!gone && generation === mapGeneration) { line = rt.geometry; c.update({ from, to, route: line }); } }).catch(() => {});
+            const tick = async () => { try { const { location } = await api("/rides/" + encodeURIComponent(id) + "/driver-location"); if (!gone && generation === mapGeneration) c.update({ from, to, driver: location, route: line }); } catch (e) { /* keep last position */ } };
             tick(); locTimer = setInterval(tick, 8000);
         });
     };
@@ -527,7 +529,7 @@ export function ride({ id }) {
             throw e;
         }
     }, 4000);
-    return { el, dispose: () => { stop(); stopMap(); } };
+    return { el, dispose: () => { gone = true; stop(); stopMap(); } };
 }
 
 // --------------------------------------------------------------- trips
