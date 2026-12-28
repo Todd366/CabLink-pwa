@@ -108,7 +108,7 @@ export async function account() {
             })),
         h("h3", null, t("language")), langSwitch(),
         installEvent ? h("button", { class: "btn quiet", style: "margin-top:20px", onClick: async () => { installEvent.prompt(); installEvent = null; } }, t("install")) : null,
-        h("button", { class: "btn ghost", style: "margin-top:28px", onClick: () => { store.clear(); go("/welcome"); } }, t("logout"))];
+        h("button", { class: "btn ghost", style: "margin-top:28px", onClick: async e => { const button = e.currentTarget; button.disabled = true; try { await api("/auth/logout", { method: "POST", timeout: 8000 }); } catch (error) { toast("Could not confirm server logout. Local session cleared on this device.", "error"); } finally { store.clear(); go("/welcome"); } } }, t("logout"))];
     body.append(...kids.filter(Boolean));
     if (me.role === "PASSENGER") {
         api("/rides/mine").then(({ rides }) => {
