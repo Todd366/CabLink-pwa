@@ -91,3 +91,13 @@ Verification status:
 - The latest commit and its workflow must be checked independently; intermediate runs were cancelled as newer commits superseded them.
 - The repository's GitHub description states the current deployment is a TESTNET DEMO with simulated rides only and no real passenger trips or payments. Treat that as a repository-maintained scope statement, not proof of live operational capability.
 - Do not equate CI or a Pages build with real-world field acceptance, production payment processing, regulatory approval, or launch authorization.
+
+## Accumulation — 28 December 2026 (latest code batch)
+
+- Restricted account PIN recovery to a dedicated raw-admin-key guard. An ordinary ADMIN session is no longer sufficient for this high-impact recovery action. The key path is rate-limited and fails closed when limiter storage is unavailable.
+- Added regression coverage for PIN-recovery authorization.
+- Implemented the configured Firestore adapter path for vehicle reads and writes. Previously, the vehicle service only handled SUPABASE explicitly and otherwise fell through to local JSON, even when FIRESTORE was selected.
+- Hardened vehicle-admin authorization so session-store and rate-limiter outages return controlled 503 responses.
+- Added regression coverage for Firestore vehicle persistence and fail-closed vehicle-admin authorization.
+- Code commits: 63f09c2cfa0bc13d45e58e16a1a17e5d4a703545; 415cbc854ee4b9402578a064eccbc124e0bb84a3; 802b5455f0cc1c6631f61ad16e21e7ad48034b0c; 35391bcd7be5078a06e351b82526692ec294d02f; 11417874f3b34e8f01b70579e585ef7b4f806c4b; 2679e82be3e579e87b01777320ea2bdbe5042980; 47e01c6326827e0cbb18181fb327cbedefd10399.
+- Verification boundary: the earlier revision 379d37f7c6870afa407df368f4fe8dd9a7fb7f7f passed its GitHub Actions workflow. This later code batch has not yet returned a workflow run at the time this note was written; do not treat it as CI-verified.
