@@ -398,7 +398,16 @@ async function insertOnce(collection, id, data) {
     }
 }
 
+
+async function close() {
+    const apps = admin.getApps();
+    for (const app of apps) await app.delete();
+    initialized = false;
+}
+
 module.exports = {
+
+    close,
 
     insertOnce,
 
