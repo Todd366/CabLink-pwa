@@ -12,6 +12,7 @@ app.set("trust proxy", true);
 
 app.disable("x-powered-by");
 app.use(sec.requestId);
+app.use(sec.requestResponseLog);
 app.use(sec.securityHeaders);
 app.use(sec.cors);
 app.use(express.json({ limit: "100kb" }));
