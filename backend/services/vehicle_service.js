@@ -22,10 +22,9 @@ const fs = require("fs");
 const path = require("path");
 
 const MODE = process.env.CABLINK_VEHICLE_PERSISTENCE || process.env.CABLINK_ACCOUNT_PERSISTENCE || "LOCAL";
-const COLLECTION = process.env.CABLINK_VEHICLE_FIRESTORE_COLLECTION || "cablink_vehicles";
+const COLLECTION = process.env.CABLINK_VEHICLE_COLLECTION || "cablink_vehicles";
 const LOCAL_FILE = path.join(__dirname, "..", "data", "vehicles.json");
 
-const FIRESTORE_COLLECTION = process.env.CABLINK_VEHICLE_FIRESTORE_COLLECTION || "cablink_vehicles";
 
 let firestore = null;
 function getFirestoreAdapter() {
@@ -72,7 +71,7 @@ const VERIFICATION_STATUSES = ["PENDING_VERIFICATION", "VERIFIED", "REJECTED"];
 
 async function loadVehicles() {
     if (MODE === "FIRESTORE") {
-        return getFirestoreAdapter().list(FIRESTORE_COLLECTION);
+        return getFirestoreAdapter().list(COLLECTION);
     }
     if (MODE === "SUPABASE") {
         return getSupabaseAdapter().list(COLLECTION);
@@ -82,7 +81,7 @@ async function loadVehicles() {
 
 async function saveVehicle(vehicle) {
     if (MODE === "FIRESTORE") {
-        await getFirestoreAdapter().write(FIRESTORE_COLLECTION, vehicle.id, vehicle);
+        await getFirestoreAdapter().write(COLLECTION, vehicle.id, vehicle);
         return vehicle;
     }
     if (MODE === "SUPABASE") {
