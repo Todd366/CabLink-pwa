@@ -66,7 +66,7 @@ router.patch(
                 if (now && now.status === "COMPLETED") {
                     return res.status(200).json({ success: true, alreadyCompleted: true, ride: now });
                 }
-                return res.status(409).json({ success: false, code: "RIDE_CHANGED", error: error.message });
+                return res.status(409).json({ success: false, code: "RIDE_CHANGED", error: "Ride changed while completing; refresh and check the trip status" });
             }
 
             console.error(
