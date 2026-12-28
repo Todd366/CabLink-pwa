@@ -113,3 +113,14 @@ test("driver online and ride actions require an independently verified vehicle",
   assert.ok(/sec\.requireRole\("APPROVED_DRIVER"\), requireVerifiedDriver/.test(rides), "driver-only ride endpoints must apply the vehicle gate");
   assert.ok(/Driver vehicle verification is temporarily unavailable/.test(rides), "verification store outages must fail closed");
 });
+
+
+test("vehicle admin updates reject unknown and invalid fields with explicit client errors", () => {
+  const routes = read("backend/routes/vehicles_api.js");
+  assert.ok(/Unsupported vehicle fields/.test(routes));
+  assert.ok(/Vehicle capacity must be an integer from 1 to 20/.test(routes));
+  assert.ok(/Unsupported vehicle service class/.test(routes));
+  assert.ok(/Unsupported vehicle verification status/.test(routes));
+  assert.ok(/error\.message === "Vehicle not found"/.test(routes));
+  assert.ok(/Unable to update vehicle record/.test(routes));
+});
