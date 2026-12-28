@@ -384,11 +384,6 @@ button.grab::after { content: ""; position: absolute; left: 2px; right: 2px; top
 
 
 /* ============ Experience polish: map, hierarchy, interaction states ============ */
-:root {
-    --shadow-card: 0 8px 28px rgba(8, 37, 48, .10), 0 1px 3px rgba(8, 37, 48, .06);
-    --shadow-float: 0 10px 28px rgba(5, 30, 40, .22), 0 2px 5px rgba(5, 30, 40, .12);
-}
-button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button:not(:disabled), a { touch-action: manipulation; }
 button:disabled { cursor: not-allowed; }
 .btn, .opt, .item, .tile, .qa, .round, .chip { transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .12s ease; }
@@ -396,40 +391,24 @@ button:disabled { cursor: not-allowed; }
 @media (hover:hover) {
     .btn:not(:disabled):hover { filter: brightness(.97); box-shadow: var(--shadow-1); }
     .item:hover, .tile:hover, .opt:hover, .qa:hover { background-color: var(--flag-soft); }
-    .round:hover { transform: translateY(-1px); box-shadow: var(--shadow-float); }
+    .round:hover { transform: translateY(-1px); box-shadow: var(--shadow-2); }
 }
 .page > h1:first-child { margin-top: 4px; }
 .page > .list, .page > .route, .page > .reqcard { margin-bottom: 14px; }
-.list, .route, .reqcard, .profile, .stepcard, .big-stat > div { box-shadow: var(--shadow-card); }
+.list, .route, .reqcard, .profile, .stepcard, .big-stat > div { box-shadow: var(--shadow-1); }
 .field input, .field select, .field textarea, .chatin, .pininput { transition: border-color .16s ease, box-shadow .16s ease; }
 .field input:focus, .field select:focus, .field textarea:focus, .chatin:focus, .pininput:focus { border-color: var(--flag); box-shadow: 0 0 0 4px rgba(5,102,127,.12); outline: none; }
-.actions { padding-bottom: calc(var(--safe-b) + 16px); }
-.tabs { box-shadow: 0 -4px 18px rgba(8,37,48,.06); position: relative; z-index: 5; }
-.tabs a { min-height: 62px; }
-.tabs a[aria-current="page"] { font-weight: 800; }
 .tabs a[aria-current="page"]::after { content: ""; width: 22px; height: 3px; border-radius: 99px; background: var(--flag); position: absolute; bottom: calc(var(--safe-b) + 3px); }
-.tabs a { position: relative; }
-.stagesheet { border: 1px solid rgba(11,56,68,.07); border-bottom: 0; }
 .stagesheet .whereto { box-shadow: inset 0 0 0 1px rgba(0,112,142,.10), 0 5px 16px rgba(0,112,142,.08); }
 .stagesheet .tile { min-height: 104px; }
-.maplocate { position: absolute; z-index: 1001; right: 16px; bottom: calc(58% + 14px); box-shadow: var(--shadow-float); border: 1px solid rgba(11,56,68,.10); color: var(--flag); }
+.maplocate { position: absolute; z-index: 1001; right: 16px; bottom: calc(58% + 14px); box-shadow: var(--shadow-2); border: 1px solid rgba(11,56,68,.10); color: var(--flag); }
 .maplocate:active { transform: scale(.94); }
 .stagemap .leaflet-control-attribution { font-size: 10px; opacity: .85; }
-.leaflet-container { font: 13px/1.4 var(--font); }
 .leaflet-control-zoom a { width: 38px !important; height: 38px !important; line-height: 38px !important; }
-.leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: var(--shadow-float); }
+.leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: var(--shadow-2); }
 .mk-a span { background: #087c58; }
-.mk-b span { background: #142b3a; }
-.mk-me span { background: #1268d6; box-shadow: 0 0 0 7px rgba(18,104,214,.18); }
 .mk-car2 { filter: drop-shadow(0 2px 4px rgba(0,0,0,.28)); }
-.mk-lm b { font-size: 12px; padding: 2px 5px; border-radius: 5px; background: rgba(255,255,255,.92); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-.route-line { stroke-linecap: round; stroke-linejoin: round; }
-.tripmap { min-height: 220px; }
 .tripmap .leaflet-container, .map .leaflet-container { width: 100%; height: 100%; min-height: inherit; }
-.map-off { border: 1px dashed var(--line); border-radius: var(--r-lg); background: var(--surface); color: var(--muted); }
-.status { line-height: 1.35; }
-.banner { box-shadow: var(--shadow-card); }
-.empty { max-width: 440px; margin: 0 auto; }
 @media (min-width: 700px) {
     #app { align-items: stretch; }
     .screen { box-shadow: 0 0 0 1px rgba(8,37,48,.04), 0 12px 48px rgba(8,37,48,.10); }
@@ -439,7 +418,6 @@ button:disabled { cursor: not-allowed; }
 }
 @media (max-width: 360px) {
     .page { padding-left: 14px; padding-right: 14px; }
-    .stagesheet { padding-left: 12px; padding-right: 12px; }
     .whereto b { font-size: 19px; }
     .tile { padding: 10px; }
     .reqact { grid-template-columns: 1fr; }
