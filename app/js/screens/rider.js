@@ -101,7 +101,7 @@ export async function home() {
     };
     if (store.maps) {
         liveMap(mapBox).then(ctl => {
-            if (mapDisposed || !el.isConnected) { ctl.destroy(); return; }
+            if (mapDisposed) { ctl.destroy(); return; }
             mapCtl = ctl;
             viewOff = ctl.onView(refreshMapArea);
             if (navigator.geolocation && navigator.geolocation.watchPosition) {
