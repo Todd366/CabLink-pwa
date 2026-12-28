@@ -32,6 +32,7 @@
   "author": "Thobo Atlang Mosanako — BSTM Ecosystem",
   "license": "MIT",
   "devDependencies": {
-    "@playwright/test": "^1.56.1"
+    "@playwright/test": "^1.56.1",
+    "@axe-core/playwright": "^4.10.2"
   }
 }
