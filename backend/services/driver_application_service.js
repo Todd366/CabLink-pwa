@@ -177,38 +177,48 @@ async function list(status) {
 }
 
 async function setStatus(id, status) {
+    if (!["APPROVED", "REJECTED"].includes(status)) {
+        const error = new Error("Application status must be APPROVED or REJECTED");
+        error.status = 400;
+        throw error;
+    }
+
     const applications = await loadApplications();
     const application = applications.find(a => a.id === id);
+    if (!application) {
+        const error = new Error("Application not found");
+        error.status = 404;
+        throw error;
+    }
 
-    if (!application) throw new Error("Application not found");
+    // Repeating the same decision is safe and intentionally repairs any
+    // downstream step that failed during an earlier partial attempt.
+    if (application.status !== "PENDING" && application.status !== status) {
+        const error = new Error("A reviewed application cannot be changed to the opposite decision");
+        error.status = 409;
+        throw error;
+    }
 
-    application.status = status;
-    application.reviewedAt = new Date().toISOString();
-
-    await saveApplication(application);
-
-    // Sync the account's role so the rest of the app (nav tabs,
-    // going online, the login gate) reflects the decision — not
-    // just this application record. Previously approval only
-    // updated the application; the account itself never changed,
-    // which is why "approved" didn't actually unlock anything.
     if (status === "APPROVED" && application.accountId) {
+        // These operations are idempotent: role assignment writes the same
+        // role, and the vehicle identity is derived from the application ID.
+        // Persist the final application decision only after both succeed so
+        // a failed dependency remains visibly pending and can be retried.
         await auth.setRole(application.accountId, "APPROVED_DRIVER");
+        await vehicles.createFromApplication({
+            accountId: application.accountId,
+            vehicleText: application.vehicle,
+            applicationId: application.id
+        });
+    }
 
-        // Auto-create a real Vehicle record from whatever free-text the
-        // applicant put in the "Vehicle" field, so approval always
-        // produces something for the driver to see in Profile and for
-        // admin to verify — not just a role flip with nothing behind it.
-        // Failure here should never block the approval itself.
-        try {
-            await vehicles.createFromApplication({
-                accountId: application.accountId,
-                vehicleText: application.vehicle,
-                applicationId: application.id
-            });
-        } catch (error) {
-            console.error("⚠️ Vehicle auto-create on approval failed:", error.message);
-        }
+    if (application.status !== status) {
+        application.status = status;
+        application.reviewedAt = new Date().toISOString();
+        await saveApplication(application);
+    } else if (!application.reviewedAt) {
+        application.reviewedAt = new Date().toISOString();
+        await saveApplication(application);
     }
 
     return application;
