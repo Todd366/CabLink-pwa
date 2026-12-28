@@ -83,7 +83,7 @@ test("browser smoke: load, keyboard, responsive layouts, registration, export an
         await page.getByRole("button", { name: /get a ride/i }).click();
         await page.getByLabel(/phone/i).fill("71123456");
         await page.getByLabel(/^pin$/i).fill("1234");
-        await page.getByRole("button", { name: /^login$/i }).click();
+        await page.getByRole("button", { name: /log in|login/i }).click();
         await page.locator('.tabs a[href="#/account"]').waitFor({ timeout: 15000 });
 
         const localLinks = await page.locator('a[href^="/"]').evaluateAll(links => links.map(a => a.getAttribute("href")));
