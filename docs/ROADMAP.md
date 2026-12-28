@@ -170,3 +170,9 @@ The browser suite does not yet constitute a real-device field test of live GPS, 
 - Approval role and vehicle synchronization must succeed before APPROVED is persisted; failures are surfaced for retry rather than swallowed.
 - Application-derived vehicle IDs are stable across retries. Admin routes distinguish 404, 400/409 and unexpected 500 errors.
 - Regression tests added. Latest functional revision: 6db17778a85924747cd21f74745811ffac7f5722. CI pending/unavailable.
+
+## Verified-driver gate and vehicle administration — 28 December 2026
+
+- Driver go-online and driver ride operations now require a linked vehicle with VERIFIED status, not only an approved driver role.
+- Admin vehicle updates now reject unknown fields and invalid service class, capacity, make/model, plate and verification status; HTTP errors distinguish invalid input, missing records and persistence failure.
+- Regression checks cover the vehicle gate and admin input validation. Functional revision: 6a2716925e0b2d345221d5e3522e985a4828fa4b. CI pending verification.
