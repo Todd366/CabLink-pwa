@@ -101,3 +101,12 @@ Verification status:
 - Added regression coverage for Firestore vehicle persistence and fail-closed vehicle-admin authorization.
 - Code commits: 63f09c2cfa0bc13d45e58e16a1a17e5d4a703545; 415cbc854ee4b9402578a064eccbc124e0bb84a3; 802b5455f0cc1c6631f61ad16e21e7ad48034b0c; 35391bcd7be5078a06e351b82526692ec294d02f; 11417874f3b34e8f01b70579e585ef7b4f806c4b; 2679e82be3e579e87b01777320ea2bdbe5042980; 47e01c6326827e0cbb18181fb327cbedefd10399.
 - Verification boundary: the earlier revision 379d37f7c6870afa407df368f4fe8dd9a7fb7f7f passed its GitHub Actions workflow. This later code batch has not yet returned a workflow run at the time this note was written; do not treat it as CI-verified.
+
+## Accumulation — driver approval lifecycle
+
+- Approval now validates supported decisions and rejects attempts to reverse an already reviewed application. Repeating the same decision is safe and retries downstream synchronization.
+- Approval assigns the APPROVED_DRIVER role and creates the linked vehicle before persisting the final APPROVED application status. Dependency failures are no longer swallowed; the application remains pending and can be retried.
+- Vehicle IDs created from applications are deterministic from the application ID, preventing duplicate vehicle identities on repeated approval attempts.
+- Admin approval/rejection routes now distinguish not-found, invalid/conflicting decisions, and unexpected dependency failures instead of reporting every error as 404.
+- Regression coverage added for decision validation, retry-safe role/vehicle synchronization, stable vehicle identity, and HTTP error mapping.
+- Latest functional commit: 6db17778a85924747cd21f74745811ffac7f5722. CI has not yet returned a workflow run for this revision; do not mark it verified.
