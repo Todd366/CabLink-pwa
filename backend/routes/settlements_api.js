@@ -23,7 +23,7 @@ router.get("/admin/balances", sec.requireAdmin, async (req, res) => {
 
 router.post("/admin/settlements", sec.requireAdmin, async (req, res) => {
     try { res.status(201).json({ success: true, settlement: await settlements.record(req.body || {}, req.account && req.account.id) }); }
-    catch (e) { res.status(400).json({ success: false, error: e.message }); }
+    catch (e) { res.status(400).json({ success: false, error: sec.publicError(e, "Unable to record settlement") }); }
 });
 
 router.get("/admin/metrics", sec.requireAdmin, async (req, res) => {
