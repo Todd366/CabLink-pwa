@@ -67,3 +67,11 @@ test("admin insights avoid HTML injection and trip chat stops polling on explici
   assert.ok(/clearInterval\(timer\)/.test(common), "closing trip chat must stop its polling timer");
   assert.ok(/closeSheet\(\)/.test(common), "chat close wrapper must close the sheet after stopping polling");
 });
+
+test("account PIN recovery requires the raw admin key, not an ordinary admin session", () => {
+  const routes = read("backend/routes/driver_applications_api.js");
+  assert.ok(/async function requireAdminKey\(/.test(routes), "high-impact recovery must have a separate key-only guard");
+  assert.ok(/router\.post\("\/admin\/accounts\/:id\/reset-pin", requireAdminKey/.test(routes), "PIN reset must not accept a normal ADMIN session");
+  assert.ok(/key: "admin-key:" \+ req\.ip/.test(routes) && /maxAttempts: 10/.test(routes), "key-only recovery must remain rate limited");
+  assert.ok(/Admin authentication is temporarily unavailable/.test(routes), "rate-limit storage failure must fail closed");
+});
