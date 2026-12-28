@@ -27,8 +27,14 @@ async function requireAdmin(req, res, next) {
     // isn't a short guessable secret (logging in to get one is
     // already rate-limited separately), so a legitimate admin
     // making many requests in a session should never be throttled
-    // here.
-    const account = await auth.accountFromRequest(req);
+    // here. Fail closed if identity storage is unavailable.
+    let account;
+    try {
+        account = await auth.accountFromRequest(req);
+    } catch (error) {
+        console.error("[ADMIN_AUTH] session lookup unavailable:", error);
+        return res.status(503).json({ success: false, error: "Admin authentication is temporarily unavailable" });
+    }
 
     if (account && account.role === "ADMIN") {
         return next();
@@ -36,12 +42,19 @@ async function requireAdmin(req, res, next) {
 
     // Only the x-admin-key path is actually guessable — one static
     // shared secret with no other protection — so only requests
-    // relying on it get rate-limited.
-    const limit = await rateLimiter.checkAndRecord({
-        key: "admin-key:" + req.ip,
-        maxAttempts: 10,
-        windowMs: 15 * 60 * 1000
-    });
+    // relying on it get rate-limited. A limiter outage must also
+    // fail closed rather than becoming an unhandled async rejection.
+    let limit;
+    try {
+        limit = await rateLimiter.checkAndRecord({
+            key: "admin-key:" + req.ip,
+            maxAttempts: 10,
+            windowMs: 15 * 60 * 1000
+        });
+    } catch (error) {
+        console.error("[ADMIN_AUTH] key rate limiter unavailable:", error);
+        return res.status(503).json({ success: false, error: "Admin authentication is temporarily unavailable" });
+    }
     if (!limit.allowed) {
         return res.status(429).json({ success: false, error: "Too many attempts — try again later" });
     }
