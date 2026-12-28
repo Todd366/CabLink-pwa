@@ -68,3 +68,26 @@ Return three separate lists:
 Then provide a system map and critical data-flow diagrams; route-by-route endpoint inventory and authorization matrix; test results and exact commit SHA; prioritized remediation plan with acceptance criteria; operational/legal/provider dependencies that code cannot satisfy; and explicit controlled-pilot and public-launch hold/release recommendations.
 
 Do not inflate readiness percentages. Do not turn source-level implementation into a claim of live operation. Distinguish VERIFIED, CLAIMED, INFERRED, UNKNOWN and UNAVAILABLE. Do not change or remove the repository's safety and evidence boundaries merely to make a checklist appear green.
+
+
+## Additional whole-app accumulation — 28 December 2026
+
+Latest direct-to-main inspection and changes after the map/frontend pass:
+
+- admin.html: admin application/account tables use DOM text nodes for record data; review actions use delegated listeners and encoded IDs; access errors are surfaced in live status text; tables scroll horizontally on narrow screens; keyboard submission and focus states are supported.
+- Admin insights now use DOM-created elements and text nodes rather than assembling HTML strings from API response fields. This reduces the risk of API-controlled content becoming markup.
+- backend/routes/driver_applications_api.js: administrator identity lookup and admin-key rate-limit failures return controlled 503 responses (fail closed) instead of leaving rejected async middleware operations unhandled.
+- track.html: public trip tracking requests bypass HTTP cache, retains last known trip details on transient failures, retries with bounded backoff, stops for invalid/expired links, and disposes map/timer resources on page exit.
+- app/js/screens/common.js: trip-chat polling is stopped on explicit sheet close; an in-flight response is ignored if the sheet has already been dismissed.
+- sw.js: cache version advanced to cablink-v52 after the accumulated app changes.
+- Regression tests added for admin rendering/access interactions, chat timer cleanup, shared-trip retry/teardown, and service-worker version.
+
+Latest commits:
+- 3d5bbd14e1de023f25b65fccb7301fc252a8bf4c — admin insights DOM rendering and chat lifecycle regression tests.
+- 5b28055443dbbe8ef8fa12bb84efac329f788f38 — ignore in-flight chat responses after sheet dismissal.
+
+Verification status:
+- Earlier baseline commit 09845e92cd488fc1df8aec14c90b52e6dc3bd0d3 had a successful test workflow (run 52328622432) and Pages build/deployment workflow (run 52328620402).
+- The latest commit and its workflow must be checked independently; intermediate runs were cancelled as newer commits superseded them.
+- The repository's GitHub description states the current deployment is a TESTNET DEMO with simulated rides only and no real passenger trips or payments. Treat that as a repository-maintained scope statement, not proof of live operational capability.
+- Do not equate CI or a Pages build with real-world field acceptance, production payment processing, regulatory approval, or launch authorization.
