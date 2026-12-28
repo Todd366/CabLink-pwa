@@ -69,6 +69,64 @@ router.post("/auth/logout", async (req, res) => {
     }
 });
 
+
+
+// Export the authenticated user's CabLink data. Secrets, session tokens,
+// PIN material and push credentials are deliberately excluded.
+function safeExport(value) {
+    const blocked = new Set(["pin", "pinhash", "pinsalt", "token", "tokenhash", "authorization", "secret", "privatekey", "pushsubscriptions", "subscription"]);
+    if (Array.isArray(value)) return value.map(safeExport);
+    if (!value || typeof value !== "object") return value;
+    const out = {};
+    for (const [key, item] of Object.entries(value)) {
+        if (blocked.has(key.toLowerCase())) continue;
+        out[key] = safeExport(item);
+    }
+    return out;
+}
+
+router.get("/auth/export", sec.requireAuth, sec.limit("account-export", 2, 60 * 60 * 1000), async (req, res) => {
+    try {
+        const account = req.account;
+        const [allRides, allIncidents, applications, vehicle, wallet, ledger] = await Promise.all([
+            require("../canonical/ride_engine").getAllRides(),
+            require("../services/incident_service").listIncidentsForAccount(account.id),
+            require("../services/driver_application_service").list(),
+            require("../services/vehicle_service").getVehicleByAccountId(account.id),
+            require("../services/driver_wallet_service").getWallet(account.id),
+            require("../services/ledger_store").loadLedger()
+        ]);
+        const rides = (allRides || []).filter(ride =>
+            ride.passengerAccountId === account.id ||
+            ride.driverAccountId === account.id ||
+            ride.driverId === account.id
+        );
+        const driverApplications = (applications || []).filter(item => item.accountId === account.id);
+        const transactions = (ledger.transactions || []).filter(item =>
+            item.passengerAccountId === account.id || item.driverId === account.id || item.driver === account.id
+        );
+        const payload = safeExport({
+            schemaVersion: 1,
+            exportedAt: new Date().toISOString(),
+            application: "CabLink",
+            account,
+            rides,
+            incidents: allIncidents || [],
+            driverApplications,
+            vehicle: vehicle || null,
+            wallet: wallet || null,
+            economyTransactions: transactions
+        });
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        res.setHeader("Content-Disposition", "attachment; filename=\"cablink-my-data.json\"");
+        res.setHeader("Cache-Control", "no-store");
+        return res.status(200).json(payload);
+    } catch (error) {
+        console.error("[" + (req.id || "-") + "] account export failed:", error);
+        return res.status(500).json({ success: false, error: "Unable to prepare your data export. Please try again." });
+    }
+});
+
 router.get("/auth/me", async (req, res) => {
     try {
         const account = await auth.accountFromRequest(req);
