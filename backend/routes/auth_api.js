@@ -24,7 +24,7 @@ router.post("/auth/register", async (req, res) => {
         const account = await auth.register(req.body || {});
         res.json({ success: true, account });
     } catch (error) {
-        res.status(error.status || 400).json({ success: false, error: error.status === 503 ? "Security service temporarily unavailable" : error.message });
+        res.status(error.status || 400).json({ success: false, error: error.status === 503 ? "Security service temporarily unavailable" : sec.publicError(error, "Unable to process request") });
     }
 });
 
@@ -50,7 +50,7 @@ router.post("/auth/login", async (req, res) => {
         const result = await auth.login(req.body || {});
         res.json({ success: true, ...result });
     } catch (error) {
-        res.status(401).json({ success: false, error: error.message });
+        res.status(error.status || 401).json({ success: false, error: sec.publicError(error, "Unable to authenticate") });
     }
 });
 
@@ -142,7 +142,7 @@ router.get("/auth/me", async (req, res) => {
 
         res.json({ success: true, account: { ...account, referralStats } });
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to process request" });
     }
 });
 
@@ -162,7 +162,7 @@ router.patch("/auth/profile", async (req, res) => {
         const updated = await auth.updateProfile(account.id, req.body || {});
         res.json({ success: true, account: updated });
     } catch (error) {
-        res.status(400).json({ success: false, error: error.message });
+        res.status(error.status || 400).json({ success: false, error: sec.publicError(error, "Unable to process request") });
     }
 });
 
@@ -185,7 +185,7 @@ router.patch("/auth/pin", async (req, res) => {
         const updated = await auth.changePin(account.id, currentPin, newPin);
         res.json({ success: true, account: updated });
     } catch (error) {
-        res.status(400).json({ success: false, error: error.message });
+        res.status(error.status || 400).json({ success: false, error: sec.publicError(error, "Unable to process request") });
     }
 });
 
@@ -213,7 +213,7 @@ router.patch("/auth/wallet", sec.limit("wallet-pin", 5, 15 * 60 * 1000), async (
         const updated = await auth.saveWalletAddress(account.id, walletAddress);
         res.json({ success: true, account: updated });
     } catch (error) {
-        res.status(400).json({ success: false, error: error.message });
+        res.status(error.status || 400).json({ success: false, error: sec.publicError(error, "Unable to process request") });
     }
 });
 
@@ -225,7 +225,7 @@ router.post("/auth/block", sec.limit("block", 20, 60 * 60 * 1000), async (req, r
         await auth.setBlock(account.id, String(accountId || ""), blocked !== false);
         res.json({ success: true });
     } catch (error) {
-        res.status(400).json({ success: false, error: error.message });
+        res.status(error.status || 400).json({ success: false, error: sec.publicError(error, "Unable to process request") });
     }
 });
 
@@ -236,7 +236,7 @@ router.delete("/auth/account", sec.limit("account-delete", 3, 60 * 60 * 1000), a
         await auth.deleteAccount(account.id, (req.body || {}).pin);
         res.json({ success: true });
     } catch (error) {
-        res.status(400).json({ success: false, error: error.message });
+        res.status(error.status || 400).json({ success: false, error: sec.publicError(error, "Unable to process request") });
     }
 });
 
@@ -259,7 +259,7 @@ router.post("/admin/reset-pin", async (req, res) => {
         res.json({ success: true, account: { name: account.name, role: account.role } });
     } catch (error) {
         const code = error.status || (/not found/i.test(error.message) ? 404 : 400);
-        res.status(code).json({ success: false, error: error.status === 503 ? "Security service temporarily unavailable" : error.message });
+        res.status(code).json({ success: false, error: error.status === 503 ? "Security service temporarily unavailable" : sec.publicError(error, "Unable to process request") });
     }
 });
 
