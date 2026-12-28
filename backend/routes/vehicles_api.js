@@ -81,15 +81,47 @@ router.get("/admin/vehicles", requireAdmin, async (req, res) => {
 });
 
 router.patch("/admin/vehicles/:id", requireAdmin, async (req, res) => {
+    const changes = req.body;
+    if (!changes || typeof changes !== "object" || Array.isArray(changes)) {
+        return res.status(400).json({ success: false, error: "Vehicle changes must be an object" });
+    }
+    const allowed = new Set(["serviceClass", "capacity", "makeModel", "plate", "verificationStatus"]);
+    const unknown = Object.keys(changes).filter(key => !allowed.has(key));
+    if (unknown.length) {
+        return res.status(400).json({ success: false, error: "Unsupported vehicle fields: " + unknown.join(", ") });
+    }
+    if (!Object.keys(changes).length) {
+        return res.status(400).json({ success: false, error: "At least one vehicle field is required" });
+    }
+    if (changes.serviceClass !== undefined && !vehicles.SERVICE_CLASSES.includes(changes.serviceClass)) {
+        return res.status(400).json({ success: false, error: "Unsupported vehicle service class" });
+    }
+    if (changes.capacity !== undefined && (!Number.isInteger(changes.capacity) || changes.capacity < 1 || changes.capacity > 20)) {
+        return res.status(400).json({ success: false, error: "Vehicle capacity must be an integer from 1 to 20" });
+    }
+    if (changes.makeModel !== undefined && (typeof changes.makeModel !== "string" || !changes.makeModel.trim() || changes.makeModel.length > 100)) {
+        return res.status(400).json({ success: false, error: "Vehicle make/model must be 1 to 100 characters" });
+    }
+    if (changes.plate !== undefined && changes.plate !== null && (typeof changes.plate !== "string" || changes.plate.trim().length > 20)) {
+        return res.status(400).json({ success: false, error: "Vehicle plate must be text up to 20 characters" });
+    }
+    if (changes.verificationStatus !== undefined && !vehicles.VERIFICATION_STATUSES.includes(changes.verificationStatus)) {
+        return res.status(400).json({ success: false, error: "Unsupported vehicle verification status" });
+    }
+
     try {
         const updated = await vehicles.updateVehicle(
             req.params.id,
-            req.body || {},
+            changes,
             req.adminAccount ? req.adminAccount.id : null
         );
         res.json({ success: true, vehicle: updated });
     } catch (error) {
-        res.status(404).json({ success: false, error: "Vehicle record was not found" });
+        if (error && error.message === "Vehicle not found") {
+            return res.status(404).json({ success: false, error: "Vehicle record was not found" });
+        }
+        console.error("[VEHICLE_ADMIN] update failed:", error);
+        return res.status(500).json({ success: false, error: "Unable to update vehicle record" });
     }
 });
 
