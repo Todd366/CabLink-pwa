@@ -2,6 +2,7 @@ const router = require("express").Router();
 
 const completion =
     require("../services/ride_completion_service");
+const eng = require("../canonical/ride_engine");
 
 
 // ============================================================
@@ -16,7 +17,6 @@ router.patch(
     "/rides/:id/complete",
     require("../middleware/security").requireAuth,
     async (req, res, next) => {
-        const eng = require("../canonical/ride_engine");
         const ride = await eng.getRide(req.params.id);
         if (!ride) return res.status(404).json({ success: false, error: "Ride not found" });
         const a = req.account;
