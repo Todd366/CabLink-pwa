@@ -130,7 +130,7 @@ router.post("/marketplace/tasks", requireMarketplaceAuth, async (req, res) => {
         });
 
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to process marketplace task" });
     }
 });
 
@@ -153,7 +153,7 @@ router.get("/marketplace/tasks/:id/status", requireMarketplaceAuth, async (req, 
         });
 
     } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: "Unable to process marketplace task" });
     }
 });
 
