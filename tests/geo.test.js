@@ -40,22 +40,23 @@ test("place search and route preview", async () => {
   assert.equal(r1.body.durationMin, 18);
 
   // MapTiler commercial routing adapter: km and seconds are normalized to CabLink's response.
-  const priorKey = process.env.MAPTILER_API_KEY;
-  process.env.MAPTILER_API_KEY = "restricted-test-key";
+  const priorKey = process.env.GEOAPIFY_API_KEY;
+  process.env.GEOAPIFY_API_KEY = "server-side-test-key";
   globalThis.__cablinkFetch = async (url, options) => {
-    assert.match(String(url), /api\.maptiler\.com\/routing\/v1\/directions/);
-    assert.equal(options.method, "POST");
-    const requestBody = JSON.parse(options.body);
-    assert.equal(requestBody.profile, "car");
-    assert.equal(requestBody.response.encodePoints, false);
-    return json({ route: { summary: { totalLength: 12.4, totalTime: 900 },
-      legs: [{ geometry: [[25.91, -24.64], [25.93, -24.62], [25.96, -24.59]] }] }});
+    assert.match(String(url), /api\.geoapify\.com\/v1\/routing/);
+    assert.equal(options, undefined);
+    assert.match(String(url), /mode=drive/);
+    assert.match(String(url), /server-side-test-key/);
+    return json({ type: "FeatureCollection", features: [{ type: "Feature",
+      properties: { distance: 12400, time: 900 },
+      geometry: { type: "MultiLineString", coordinates: [[[25.91, -24.64], [25.93, -24.62]], [[25.93, -24.62], [25.96, -24.59]]] }
+    }] });
   };
   const commercial = await call(tok, "/api/geo/route?fromLat=-24.64&fromLng=25.91&toLat=-24.59&toLng=25.96");
-  assert.equal(commercial.body.source, "maptiler");
+  assert.equal(commercial.body.source, "geoapify");
   assert.equal(commercial.body.distanceKm, 12.4);
   assert.equal(commercial.body.durationMin, 15);
-  if (priorKey === undefined) delete process.env.MAPTILER_API_KEY; else process.env.MAPTILER_API_KEY = priorKey;
+  if (priorKey === undefined) delete process.env.GEOAPIFY_API_KEY; else process.env.GEOAPIFY_API_KEY = priorKey;
   globalThis.__cablinkFetch = (async () => { throw new Error("offline"); });
   const r2 = await call(tok, "/api/geo/route?fromLat=-24.65&fromLng=25.9&toLat=-24.55&toLng=25.99");
   assert.equal(r2.body.source, "estimate");

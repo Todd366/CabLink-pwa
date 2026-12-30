@@ -29,25 +29,25 @@ function validGeometry(raw, a, b) {
         geo.haversineKm(b, { lat: pts.at(-1)[0], lng: pts.at(-1)[1] }) > 2) return null;
     return thin(pts, 160);
 }
-async function mapTilerRoute(a, b, timeoutMs) {
-    const apiKey = String(process.env.MAPTILER_API_KEY || "").trim();
+async function geoapifyRoute(a, b, timeoutMs) {
+    const apiKey = String(process.env.GEOAPIFY_API_KEY || "").trim();
     if (!apiKey) return null;
+    const waypoints = a.lat + "," + a.lng + "|" + b.lat + "," + b.lng;
+    const url = "https://api.geoapify.com/v1/routing?waypoints=" + encodeURIComponent(waypoints) +
+        "&mode=drive&format=geojson&apiKey=" + encodeURIComponent(apiKey);
     const ac = new AbortController(), timer = setTimeout(() => ac.abort(), timeoutMs);
     try {
-        const response = await fetchImpl("https://api.maptiler.com/routing/v1/directions?key=" + encodeURIComponent(apiKey), {
-            method: "POST", signal: ac.signal,
-            headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify({ profile: "car", locations: [{ lon: a.lng, lat: a.lat }, { lon: b.lng, lat: b.lat }],
-                profileOptions: { mode: "fastest" }, response: { units: "km", language: "en", additionalData: { detailLevel: "legs" }, encodePoints: false } })
-        });
-        if (!response.ok) throw new Error("MapTiler routing " + response.status);
-        const data = await response.json(), route = data && data.route, summary = route && route.summary;
-        const distanceKm = Number(summary && summary.totalLength), durationSeconds = Number(summary && summary.totalTime);
-        const raw = (route && Array.isArray(route.legs) ? route.legs : []).flatMap(leg => leg.geometry || []);
+        const response = await fetchImpl(url, { signal: ac.signal, headers: { Accept: "application/geo+json, application/json" } });
+        if (!response.ok) throw new Error("Geoapify routing " + response.status);
+        const data = await response.json(), feature = data && data.features && data.features[0];
+        const props = feature && feature.properties, lines = feature && feature.geometry && feature.geometry.coordinates;
+        const raw = Array.isArray(lines) ? lines.flatMap(line => Array.isArray(line) ? line : []) : [];
         const geometry = validGeometry(raw, a, b);
-        if (!geometry || !Number.isFinite(distanceKm) || distanceKm <= 0 || !Number.isFinite(durationSeconds) ||
-            durationSeconds <= 0 || distanceKm < geo.haversineKm(a, b)) throw new Error("MapTiler returned invalid route data");
-        return { distanceKm: round1(distanceKm), durationMin: Math.max(1, Math.round(durationSeconds / 60)), geometry, source: "maptiler" };
+        const distanceMetres = Number(props && props.distance), durationSeconds = Number(props && props.time);
+        if (!geometry || !Number.isFinite(distanceMetres) || distanceMetres <= 0 ||
+            !Number.isFinite(durationSeconds) || durationSeconds <= 0 ||
+            distanceMetres / 1000 < geo.haversineKm(a, b)) throw new Error("Geoapify returned invalid route data");
+        return { distanceKm: round1(distanceMetres / 1000), durationMin: Math.max(1, Math.round(durationSeconds / 60)), geometry, source: "geoapify" };
     } finally { clearTimeout(timer); }
 }
 async function routeBetween(a, b, { timeoutMs = 3500 } = {}) {
@@ -55,8 +55,8 @@ async function routeBetween(a, b, { timeoutMs = 3500 } = {}) {
     if (hit && Date.now() - hit.t < TTL_MS) return hit.v;
     const straight = geo.haversineKm(a, b);
     let out = { distanceKm: round1(Math.max(straight * ROAD_FACTOR, straight)), durationMin: Math.max(1, Math.round(straight * ROAD_FACTOR / AVG_KMH * 60)), geometry: [[a.lat, a.lng], [b.lat, b.lng]], source: "estimate" };
-    if (process.env.MAPTILER_API_KEY) {
-        try { out = await mapTilerRoute(a, b, timeoutMs); } catch (error) { /* never fall through to an uncontracted demo router */ }
+    if (process.env.GEOAPIFY_API_KEY) {
+        try { out = await geoapifyRoute(a, b, timeoutMs); } catch (error) { /* never fall through to an uncontracted demo router */ }
     } else {
         for (const host of HOSTS().filter(h => !isDown(h))) {
             const ac = new AbortController(), timer = setTimeout(() => ac.abort(), timeoutMs);
