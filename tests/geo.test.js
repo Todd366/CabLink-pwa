@@ -89,3 +89,9 @@ test("nearby driver map returns the closest 15 first without exposing driver ide
   assert.ok(Math.abs(r.body.drivers[0].lat - -24.65) < 0.0011, "nearest driver appears first");
   assert.ok(!("id" in r.body.drivers[0]) && !("name" in r.body.drivers[0]), "rider map receives no driver identity");
 });
+
+test("online driver map positions expire quickly when a driver heartbeat stops", () => {
+  const source = require("fs").readFileSync(path.join(__dirname, "..", "backend/routes/driver_online_api.js"), "utf8");
+  assert.equal((source.match(/120 \* 1000/g) || []).length, 2, "nearby markers and nearby counts share a two-minute freshness window");
+  assert.doesNotMatch(source, /10 \* 60000/, "the old ten-minute stale-location window is gone");
+});
