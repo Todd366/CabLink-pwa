@@ -25,6 +25,19 @@ test("place search and route preview", async () => {
   assert.ok(ok.body.results.some(r => r.name === "Game City Mall" && r.source === "map"));
   assert.ok(!ok.body.results.some(r => /Far Away/.test(r.name)), "outside Botswana is dropped");
 
+  // Geoapify is the configured commercial geocoder; the server keeps its key private.
+  const priorGeoKey = process.env.GEOAPIFY_API_KEY;
+  process.env.GEOAPIFY_API_KEY = "server-geocoding-test-key";
+  globalThis.__cablinkFetch = async url => {
+    assert.match(String(url), /api\.geoapify\.com\/v1\/geocode\/search/);
+    assert.match(String(url), /filter=countrycode%3Abw/);
+    assert.match(String(url), /server-geocoding-test-key/);
+    return json({ results: [{ name: "Kgale Hill", city: "Gaborone", country_code: "bw", lat: -24.68, lon: 25.89 }] });
+  };
+  const commercialSearch = await call(tok, "/api/geo/search?q=Kgale%20Hill");
+  assert.equal(commercialSearch.body.results[0].name, "Kgale Hill");
+  if (priorGeoKey === undefined) delete process.env.GEOAPIFY_API_KEY; else process.env.GEOAPIFY_API_KEY = priorGeoKey;
+
   // map service down: our own list still answers, no error
   globalThis.__cablinkFetch = (async () => { throw new Error("offline"); });
   const down = await call(tok, "/api/geo/search?q=gaborone");

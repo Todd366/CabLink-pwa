@@ -11,7 +11,7 @@ const { calcFare, ECONOMY, DELIVERY } = require("../pricing/fare");
 const nego = require("../pricing/negotiation");
 
 const photon = require("../geo/photon");
-const { PHOTON, fetchImpl, inBw, norm, remoteMatches } = photon;
+const { inBw, norm, remoteMatches } = photon;
 const cache = new Map();   // reverse look-ups
 
 function localMatches(q) {
@@ -62,20 +62,7 @@ router.get("/geo/reverse", sec.requireAuth, async (req, res) => {
     if (!lim.allowed) return res.status(429).json({ success: false, error: "Slow down a little" });
     const k = "r:" + lat.toFixed(4) + "," + lng.toFixed(4), hit = cache.get(k);
     if (hit && Date.now() - hit.t < 10 * 60 * 1000) return res.json({ success: true, ...hit.v });
-    let out = null;
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 3000);
-    try {
-        const base = PHOTON.replace(/\/api\/?$/, "");
-        const r = await fetchImpl(`${base}/reverse?lat=${lat}&lon=${lng}&lang=en`, { signal: ac.signal, headers: { "User-Agent": "CabLink/1.0 (+https://cab-link-pwa.vercel.app)" } });
-        if (r.ok) {
-            const j = await r.json(), p = j.features && j.features[0] && j.features[0].properties;
-            if (p && (!p.countrycode || String(p.countrycode).toUpperCase() === "BW")) {
-                const name = p.name || [p.housenumber, p.street].filter(Boolean).join(" ") || p.district || p.city;
-                if (name) out = { name: String(name).slice(0, 80), region: String(p.city || p.district || p.county || p.state || "Botswana").slice(0, 60), source: "map" };
-            }
-        }
-    } catch (e) { /* fall through to our own list */ } finally { clearTimeout(timer); }
+    let out = await photon.reverseLookup(lat, lng);
     if (!out) {
         let best = null, bd = Infinity;
         for (const p of PLACES) { const d = geo.haversineKm({ lat, lng }, p); if (d < bd) { bd = d; best = p; } }
