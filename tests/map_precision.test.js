@@ -162,3 +162,10 @@ test("rider map removes driver markers after live position updates go stale", ()
   assert.match(m, /if \(driverExpiry\) clearTimeout\(driverExpiry\)/);
   assert.match(m, /if \(driverExpiry\) clearTimeout\(driverExpiry\); driverExpiry = null/);
 });
+
+test("live trip map accepts route provenance when its asynchronous route request completes", () => {
+  const m = read("app/js/map.js");
+  assert.match(m, /routeSource: nextRouteSource/);
+  assert.match(m, /if \(nextRouteSource !== undefined\) currentRouteSource = nextRouteSource/);
+  assert.match(m, /update\(\{ from, to, route, routeSource \}\)/);
+});
