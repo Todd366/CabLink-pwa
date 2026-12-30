@@ -224,6 +224,21 @@ async function writeIfStatus(collection, id, data, expectedStatus) {
     return Array.isArray(rows) && rows.length === 1;
 }
 
+// Atomic one-time rating claim using a conditional JSONB UPDATE.
+async function writeIfUnrated(collection, id, data) {
+    if (!collection || !id) throw new Error("Supabase collection and document ID are required");
+    const { data: rows, error } = await db()
+        .from("cablink_store")
+        .update({ data, updated_at: new Date().toISOString() })
+        .eq("collection", collection)
+        .eq("id", String(id))
+        .eq("data->>status", "COMPLETED")
+        .is("data->rating", null)
+        .select("data");
+    if (error) throw new Error("Supabase rating claim failed: " + error.message);
+    return rows && rows.length === 1 ? { applied: true, ride: rows[0].data } : { applied: false, reason: "ALREADY_RATED" };
+}
+
 // ============================================================
 // ATOMIC ACCEPT (first-driver-wins)
 // ============================================================
@@ -278,6 +293,7 @@ module.exports = {
     delete: remove,
     acceptDocument,
     writeIfStatus,
+    writeIfUnrated: writeIfUnrated,
     ledgerMerge,
     rateLimitReady,
     consumeRateLimit,
