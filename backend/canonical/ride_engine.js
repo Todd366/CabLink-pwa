@@ -325,42 +325,18 @@ async function attachDriverVehicle(
 // but the driver never actually received the feedback and nothing
 // was ever stored. This makes a rating a real field on the ride
 // record: only allowed once, and only after the ride is COMPLETED.
-async function rateRide(
-    id,
-    rating,
-    comment
-) {
-
-    const ride =
-        await repository.findById(id);
-
-    if (!ride) {
-        return { success: false, code: "NOT_FOUND", error: "Ride not found" };
-    }
-
-    if (ride.status !== STATES.COMPLETED) {
-        return { success: false, code: "NOT_COMPLETED", error: "Ride must be completed before it can be rated" };
-    }
-
-    if (ride.rating) {
-        return { success: false, code: "ALREADY_RATED", error: "This ride has already been rated" };
-    }
-
+async function rateRide(id, rating, comment) {
+    const ride = await repository.findById(id);
+    if (!ride) return { success: false, code: "NOT_FOUND", error: "Ride not found" };
+    if (ride.status !== STATES.COMPLETED) return { success: false, code: "NOT_COMPLETED", error: "Ride must be completed before it can be rated" };
     const numericRating = Number(rating);
-
-    if (!Number.isInteger(numericRating) || numericRating < 1 || numericRating > 5) {
-        return { success: false, code: "INVALID_RATING", error: "Rating must be a whole number from 1 to 5" };
-    }
-
-    const updated =
-        await repository.update(id, {
-            rating: numericRating,
-            ratingComment: comment || null,
-            ratedAt: new Date().toISOString()
-        });
-
-    return { success: true, ride: updated };
-
+    if (!Number.isInteger(numericRating) || numericRating < 1 || numericRating > 5) return { success: false, code: "INVALID_RATING", error: "Rating must be a whole number from 1 to 5" };
+    if (comment !== undefined && comment !== null && (typeof comment !== "string" || comment.length > 1000)) return { success: false, code: "INVALID_COMMENT", error: "Rating comment must be text of 1,000 characters or fewer" };
+    const claimed = await repository.claimRating(id, { rating: numericRating, ratingComment: comment ? comment.trim() : null, ratedAt: new Date().toISOString() });
+    if (claimed.applied) return { success: true, ride: claimed.ride };
+    if (claimed.reason === "NOT_FOUND") return { success: false, code: "NOT_FOUND", error: "Ride not found" };
+    if (claimed.reason === "NOT_COMPLETED") return { success: false, code: "NOT_COMPLETED", error: "Ride must be completed before it can be rated" };
+    return { success: false, code: "ALREADY_RATED", error: "This ride has already been rated" };
 }
 
 async function transition(
