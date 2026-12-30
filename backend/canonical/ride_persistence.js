@@ -409,15 +409,29 @@ async function update(
         "FIRESTORE"
     ) {
 
-        const db =
-            getFirestoreAdapter();
+        const db = getFirestoreAdapter();
 
-        await db.write(
-            COLLECTION,
-            String(id),
-            updated
-        );
+        if (guard) {
+            return db.transaction(async transaction => {
+                const firestore = require("firebase-admin/firestore");
+                const ref = firestore.getFirestore().collection(COLLECTION).doc(String(id));
+                const snapshot = await transaction.get(ref);
+                if (!snapshot.exists) return null;
 
+                const current = snapshot.data();
+                if (current.status !== existing.status) throw rideChanged();
+
+                const transactionalUpdate = {
+                    ...current,
+                    ...changes,
+                    updatedAt: new Date().toISOString()
+                };
+                transaction.set(ref, transactionalUpdate, { merge: true });
+                return transactionalUpdate;
+            });
+        }
+
+        await db.write(COLLECTION, String(id), updated);
         return updated;
 
     }
