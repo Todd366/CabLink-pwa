@@ -426,3 +426,24 @@ button:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
     .btn, .opt, .item, .tile, .qa, .round, .chip, .field input, .field select, .field textarea { transition: none !important; }
 }
+
+
+/* Map provider setup / failure state */
+.map-service-notice {
+    position: absolute;
+    z-index: 500;
+    left: 12px;
+    right: 12px;
+    top: 12px;
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(255,255,255,.96);
+    color: #304c54;
+    box-shadow: var(--shadow-1);
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.35;
+}

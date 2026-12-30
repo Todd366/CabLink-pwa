@@ -46,6 +46,7 @@ test("place search and route preview", async () => {
     assert.match(String(url), /api\.geoapify\.com\/v1\/routing/);
     assert.equal(options, undefined);
     assert.match(String(url), /mode=drive/);
+    assert.match(String(url), /traffic=approximated/);
     assert.match(String(url), /server-side-test-key/);
     return json({ type: "FeatureCollection", features: [{ type: "Feature",
       properties: { distance: 12400, time: 900 },

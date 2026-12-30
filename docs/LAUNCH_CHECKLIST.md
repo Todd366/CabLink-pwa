@@ -36,6 +36,13 @@ A checked item means evidence exists in source, tests or the named infrastructur
 
 ## 3. Live service and data controls
 
+- [ ] MapTiler Cloud account and commercial map plan are active; browser API key is restricted to CabLink's exact production origin.
+- [ ] Geoapify Routing API account is configured; server-only API key is stored as GEOAPIFY_API_KEY and its quota/rate limits are monitored.
+- [ ] Representative Botswana routes (urban, peri-urban, inter-town and rural) are compared with actual roads and driver feedback; route coverage and wrong-road cases are recorded.
+- [ ] Route fallback behaviour is tested with provider timeout, quota exhaustion and invalid geometry; estimates are never presented as verified road routes.
+- [ ] Pin snapping is tested separately; production snapping requires a privately operated OSRM-compatible endpoint configured as OSRM_URL.
+
+
 - [x] Supabase RLS and forced RLS were observed enabled for CabLink store and backup tables.
 - [x] Atomic rate-limit RPC passed a 12-concurrent-request test (4 allowed, 8 rejected).
 - [x] Daily backup schedule and latest snapshot were observed active/successful.

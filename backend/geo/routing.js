@@ -34,7 +34,7 @@ async function geoapifyRoute(a, b, timeoutMs) {
     if (!apiKey) return null;
     const waypoints = a.lat + "," + a.lng + "|" + b.lat + "," + b.lng;
     const url = "https://api.geoapify.com/v1/routing?waypoints=" + encodeURIComponent(waypoints) +
-        "&mode=drive&format=geojson&apiKey=" + encodeURIComponent(apiKey);
+        "&mode=drive&traffic=approximated&format=geojson&apiKey=" + encodeURIComponent(apiKey);
     const ac = new AbortController(), timer = setTimeout(() => ac.abort(), timeoutMs);
     try {
         const response = await fetchImpl(url, { signal: ac.signal, headers: { Accept: "application/geo+json, application/json" } });
