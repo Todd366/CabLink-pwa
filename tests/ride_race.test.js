@@ -74,3 +74,9 @@ test("Firestore status transitions use a transaction and compare the previously 
   assert.match(src, /if \(current\.status !== existing\.status\) throw rideChanged\(\)/);
   assert.match(src, /transaction\.set\(ref, transactionalUpdate, \{ merge: true \}\)/);
 });
+
+test("ride creation fails closed when the active-ride check cannot read storage", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "backend/routes/rides.js"), "utf8");
+  assert.match(src, /active-ride check unavailable/);
+  assert.match(src, /return res\.status\(503\)\.json\(\{ success: false, error: "Unable to check your current ride/);
+});
