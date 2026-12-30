@@ -67,3 +67,10 @@ test("completion race recovery uses the module-scoped ride engine", () => {
   assert.match(src, /const eng = require\("\.\.\/canonical\/ride_engine"\);/);
   assert.match(src, /await eng\.getRide\(req\.params\.id\)\.catch\(\(\) => null\)/);
 });
+
+test("Firestore status transitions use a transaction and compare the previously read status", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "backend/canonical/ride_persistence.js"), "utf8");
+  assert.match(src, /MODE ===\s*"FIRESTORE"[\s\S]*?if \(guard\)[\s\S]*?db\.transaction/);
+  assert.match(src, /if \(current\.status !== existing\.status\) throw rideChanged\(\)/);
+  assert.match(src, /transaction\.set\(ref, transactionalUpdate, \{ merge: true \}\)/);
+});
