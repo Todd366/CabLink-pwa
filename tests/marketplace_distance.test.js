@@ -46,3 +46,47 @@ test("Mall order stays idempotent: the same order twice returns the same ride", 
   assert.equal(a.body.ride.id, b.body.ride.id);
   assert.equal(b.body.duplicate, true);
 });
+
+test("Digital Mall can authenticate and poll delivery progress without exposing unauthorised task data", async () => {
+  const be = loadRealBackend(path.join(__dirname, ".."));
+  globalThis.__cablinkFetch = async () => { throw new Error("offline"); };
+  const headers = { "x-marketplace-key": "e2e-market-key" };
+  try {
+    const created = await request(be.app, {
+      method: "POST",
+      url: "/api/marketplace/tasks",
+      headers,
+      body: task("MALL-PROGRESS-1")
+    });
+    assert.equal(created.status, 200);
+    const id = created.body.ride.id;
+
+    const denied = await request(be.app, {
+      method: "GET",
+      url: "/api/marketplace/tasks/" + id + "/status"
+    });
+    assert.equal(denied.status, 401);
+
+    const first = await request(be.app, {
+      method: "GET",
+      url: "/api/marketplace/tasks/" + id + "/status",
+      headers
+    });
+    assert.equal(first.status, 200);
+    assert.equal(first.body.externalRef, "MALL-PROGRESS-1");
+    assert.equal(first.body.status, "MATCHING");
+
+    const engine = require(path.join(be.dir, "backend/canonical/ride_engine.js"));
+    await engine.acceptRide(id, "DRIVER-TEST", "Test Driver");
+    const progressed = await request(be.app, {
+      method: "GET",
+      url: "/api/marketplace/tasks/" + id + "/status",
+      headers
+    });
+    assert.equal(progressed.status, 200);
+    assert.equal(progressed.body.status, "DRIVER_ASSIGNED");
+    assert.equal(progressed.body.driverName, "Test Driver");
+  } finally {
+    be.restore();
+  }
+});
