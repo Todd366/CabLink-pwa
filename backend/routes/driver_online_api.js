@@ -22,7 +22,7 @@ const vehicles = require("../services/vehicle_service");
 
 // GET ONLINE DRIVERS
 
-router.get("/drivers/online", sec.requireAuth, async (req, res) => {
+router.get("/drivers/online", sec.requireAdmin, async (req, res) => {
     try {
         const drivers = await registry.all();
         res.json({ success: true, drivers });
