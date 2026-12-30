@@ -70,7 +70,7 @@ async function base(container, { center = GABORONE, zoom = 12, zoomControl = tru
 
 // Route preview / live tracking. update() can be called repeatedly.
 // `route` is a list of [lat, lng] points drawn as the road line.
-export async function routeMap(container, { from, to, route } = {}) {
+export async function routeMap(container, { from, to, route, routeSource } = {}) {
     const m = await base(container, { zoomControl: false });
     if (!m) return { update() {}, destroy() {} };
     const { L, map } = m;
@@ -90,11 +90,14 @@ export async function routeMap(container, { from, to, route } = {}) {
     };
     const update = ({ from, to, driver, route } = {}) => {
         place("from", from, dot(L, "mk-a", "A")); place("to", to, dot(L, "mk-b", "B")); place("car", driver, carIcon(L));
-        const k = route && route.length ? route.length + ":" + route[0] + ":" + route[route.length - 1] : "";
+        // Only draw geometry returned by a real road router. Straight-line fallback
+        // geometry is an estimate, not a road, and must never look like turn-by-turn data.
+        const road = routeSource === "osrm" && Array.isArray(route) && route.length >= 2 ? route : null;
+        const k = road ? "road:" + road.length + ":" + road[0] + ":" + road[road.length - 1] : "";
         if (k !== lineKey) {
             lineKey = k;
             if (line) { line.remove(); line = null; }
-            if (k) line = L.polyline(route, { color: "#05667f", weight: 5, opacity: .9, className: "route-line" }).addTo(map);
+            if (k) line = L.polyline(road, { color: "#05667f", weight: 5, opacity: .9, className: "route-line" }).addTo(map);
             update.fitted = false;
         }
         if (!update.fitted) { fit(); update.fitted = Object.keys(marks).length > 1; }
