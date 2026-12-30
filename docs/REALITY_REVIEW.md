@@ -17,6 +17,8 @@ browser against it (rider, driver, admin). `tests/e2e.test.js` keeps these check
 | "Today" and daily charts used the UTC day | Botswana local day (UTC+2) |
 | Phantom online drivers inflated counts | Presence freshness (10 min counts, 6 h alerts) |
 | Drivers missed requests on phones without push | Screen stays awake + sound/vibration on new requests |
+| Signed-in users could read the full online-driver registry, including precise locations | Full registry is now admin-only; rider-facing nearby endpoints continue to expose only approximate positions or counts |
+| Driver online heartbeat accepted arbitrary body fields and unchecked coordinates | Heartbeat now stores only authenticated identity plus paired, range-checked coordinates |
 
 ## Open risks (ranked)
 1. **PIN-only accounts, no phone verification.** Anyone can register someone else's number. Admin must phone each
