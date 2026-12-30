@@ -81,6 +81,9 @@ async function createRide(
     data
 ) {
 
+    const paymentMethod = data.paymentMethod || "cash";
+    if (!["cash", "mobile_money"].includes(paymentMethod)) throw new Error("Payment method is not enabled yet");
+
     const ride = {
 
         id:
@@ -122,16 +125,14 @@ async function createRide(
             data.notes ||
             "",
 
-        // Distinguishes the fare amount from how it's actually
-        // settled — matches the architecture doc's Section 20
-        // requirement that payment method never be assumed. Cash
         // Cash and mobile money are the only enabled methods. Neither
         // is verified by CabLink; no payment processor or receipt-confirmation
         // workflow is connected yet.
-        paymentMethod:
-            ["cash", "mobile_money", "card", "business_account"].includes(data.paymentMethod)
-                ? data.paymentMethod
-                : "cash",
+        paymentMethod,
+        paymentStatus: "UNVERIFIED",
+        paymentReference: null,
+        paymentVerifiedAt: null,
+        paymentVerifiedBy: null,
 
         // Multi-stop support. Previously the "Add stop" UI adjusted
         // the displayed fare but never sent stops to the backend at
