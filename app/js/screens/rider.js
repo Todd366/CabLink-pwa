@@ -481,7 +481,7 @@ export function ride({ id }) {
             put(actions, claim);
             const share = h("button", { class: "btn ghost" }, icon("share"), t("receipt"));
             share.onclick = () => {
-                const text = "CabLink receipt\n" + clean(r.pickup) + " → " + clean(r.dropoff) + "\nFare: " + money(r.fare) + " (" + (r.paymentMethod === "cash" ? "cash" : "mobile money") + ")" +
+                const text = "CabLink trip summary — payment not verified by CabLink\n" + clean(r.pickup) + " → " + clean(r.dropoff) + "\nFare: " + money(r.fare) + " (" + (r.paymentMethod === "cash" ? "cash" : "mobile money") + ")" +
                     (r.driverName ? "\nDriver: " + r.driverName : "") + (r.assignedVehicle ? " · " + r.assignedVehicle.makeModel + (r.assignedVehicle.plate ? " " + r.assignedVehicle.plate : "") : "") +
                     "\n" + new Date(r.completedAt || r.updatedAt || Date.now()).toLocaleString("en-GB") + "\nTrip ID: " + r.id;
                 window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
