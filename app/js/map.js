@@ -88,11 +88,13 @@ export async function routeMap(container, { from, to, route, routeSource } = {})
         if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [48, 48], maxZoom: 16 });
         else if (pts.length === 1) map.setView(pts[0], 14);
     };
-    const update = ({ from, to, driver, route } = {}) => {
+    let currentRouteSource = routeSource;
+    const update = ({ from, to, driver, route, routeSource: nextRouteSource } = {}) => {
         place("from", from, dot(L, "mk-a", "A")); place("to", to, dot(L, "mk-b", "B")); place("car", driver, carIcon(L));
+        if (nextRouteSource !== undefined) currentRouteSource = nextRouteSource;
         // Only draw geometry returned by a real road router. Straight-line fallback
         // geometry is an estimate, not a road, and must never look like turn-by-turn data.
-        const road = routeSource === "osrm" && Array.isArray(route) && route.length >= 2 ? route : null;
+        const road = currentRouteSource === "osrm" && Array.isArray(route) && route.length >= 2 ? route : null;
         const k = road ? "road:" + road.length + ":" + road[0] + ":" + road[road.length - 1] : "";
         if (k !== lineKey) {
             lineKey = k;
@@ -102,7 +104,7 @@ export async function routeMap(container, { from, to, route, routeSource } = {})
         }
         if (!update.fitted) { fit(); update.fitted = Object.keys(marks).length > 1; }
     };
-    update({ from, to, route });
+    update({ from, to, route, routeSource });
     return { update, destroy: () => map.remove() };
 }
 
