@@ -147,3 +147,10 @@ test("route cache does not merge distinct pickup pins separated by several metre
   assert.equal(calls, 2, "different high-precision pins get independent route results");
   assert.notEqual(a.distanceKm, b.distanceKm);
 });
+
+test("GPS uncertainty is never visually capped to imply a more accurate fix", () => {
+  const m = read("app/js/map.js");
+  assert.match(m, /r >= 10 && r <= 400/);
+  assert.match(m, /Never draw a capped accuracy circle/);
+  assert.doesNotMatch(m, /Math\.min\(Math\.max\(Number\(accuracy\)/);
+});
