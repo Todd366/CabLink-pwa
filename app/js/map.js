@@ -43,12 +43,27 @@ function glide(marker, to, ms = 1800) {
     marker._glide = requestAnimationFrame(step);
 }
 
+let mapConfigPromise = null;
+async function getMapConfig() {
+    if (!mapConfigPromise) mapConfigPromise = fetch("/api/config", { headers: { Accept: "application/json" } })
+        .then(r => r.ok ? r.json() : null).catch(() => null);
+    return mapConfigPromise;
+}
 async function base(container, { center = GABORONE, zoom = 12, zoomControl = true } = {}) {
     try {
-        const L = await loadLeaflet();
+        const [L, config] = await Promise.all([loadLeaflet(), getMapConfig()]);
         container.replaceChildren();
         const map = L.map(container, { zoomControl, attributionControl: true }).setView(center, zoom);
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(map);
+        if (config && config.mapTileTemplate && config.mapProvider === "maptiler") {
+            L.tileLayer(config.mapTileTemplate, { maxZoom: 20, attribution: "© MapTiler © OpenStreetMap contributors" }).addTo(map);
+        } else if (config && config.mapProvider === "osm-community") {
+            L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap contributors" }).addTo(map);
+        } else {
+            const notice = document.createElement("div");
+            notice.className = "map-service-notice";
+            notice.textContent = "Map service is not configured. You can still search for a place or enter a pickup.";
+            container.append(notice);
+        }
         // Phones lay the page out late: re-measure after layout settles and whenever the box changes size,
         // otherwise the map shows grey strips where tiles never loaded.
         [50, 300, 900].forEach(ms => setTimeout(() => { if (container.isConnected) map.invalidateSize(); }, ms));
