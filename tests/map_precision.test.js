@@ -154,3 +154,11 @@ test("GPS uncertainty is never visually capped to imply a more accurate fix", ()
   assert.match(m, /Never draw a capped accuracy circle/);
   assert.doesNotMatch(m, /Math\.min\(Math\.max\(Number\(accuracy\)/);
 });
+
+test("rider map removes driver markers after live position updates go stale", () => {
+  const m = read("app/js/map.js");
+  assert.match(m, /driverExpiry = setTimeout/);
+  assert.match(m, /Date\.now\(\) - driverUpdatedAt >= 90000/);
+  assert.match(m, /if \(driverExpiry\) clearTimeout\(driverExpiry\)/);
+  assert.match(m, /if \(driverExpiry\) clearTimeout\(driverExpiry\); driverExpiry = null/);
+});
