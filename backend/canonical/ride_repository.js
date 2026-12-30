@@ -39,6 +39,10 @@ async function update(
 
 }
 
+async function claimRating(id, ratingData) {
+    return persistence.claimRating(id, ratingData);
+}
+
 async function accept(
     id,
     driverId,
@@ -68,6 +72,8 @@ module.exports = {
     all,
 
     update,
+
+    claimRating,
 
     accept,
 
