@@ -38,3 +38,4 @@ browser against it (rider, driver, admin). `tests/e2e.test.js` keeps these check
    ELOS_INGEST_KEY is not set either.
 8. **Leftover credentials:** Firebase variables exist in production but rides, accounts and rewards live in Supabase.
 9. **Operations, not code:** check drivers hold valid taxi/PSV permits and insurance; set a way for riders to reach CabLink.
+10. **Map service dependency.** The app currently uses the community OSM raster tile endpoint and public OSRM demo routers. These are not production SLAs; OSRM demo use is restricted to reasonable non-commercial use and 1 request/second. Before commercial pilot scale, select a provider whose terms cover CabLink's use, configure the tile endpoint rather than hard-coding it, and load-test routing with rate limits. Do not bulk-download public OSM tiles.
