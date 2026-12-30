@@ -19,6 +19,7 @@ browser against it (rider, driver, admin). `tests/e2e.test.js` keeps these check
 | Drivers missed requests on phones without push | Screen stays awake + sound/vibration on new requests |
 | Signed-in users could read the full online-driver registry, including precise locations | Full registry is now admin-only; rider-facing nearby endpoints continue to expose only approximate positions or counts |
 | Driver online heartbeat accepted arbitrary body fields and unchecked coordinates | Heartbeat now stores only authenticated identity plus paired, range-checked coordinates |
+| Ride creation continued if the active-ride duplicate check failed | Booking now returns a retryable 503 instead of failing open when that check is unavailable |
 
 ## Open risks (ranked)
 1. **PIN-only accounts, no phone verification.** Anyone can register someone else's number. Admin must phone each
