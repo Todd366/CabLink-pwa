@@ -25,10 +25,12 @@ A checked item means evidence exists in source, tests or the named infrastructur
 - [x] Dependency audit is a CI gate (npm audit --audit-level=high).
 - [x] Concurrent authenticated-read and rate-limit tests exist.
 - [x] Ride-state race regression coverage exists.
-- [ ] Latest main Node test run is green.
-- [ ] Chromium browser suite passes at 320, 768 and 1280 px.
-- [ ] Browser console/page-error checks pass.
-- [ ] Automated axe WCAG 2.1 AA checks pass.
+- [x] Latest main Node test run is green.
+- [x] Chromium browser suite passes at 320, 768 and 1280 px.
+- [x] Browser console/page-error checks pass.
+- [x] Automated axe WCAG 2.1 AA checks pass.
+**Latest automated evidence:** commit `9a84f3a797075ec4e778f0411767102e1d428091`; GitHub Actions test run [52776032038](https://github.com/Todd366/CabLink-pwa/actions/runs/52776032038) completed successfully, including `npm audit --audit-level=high`, `node --test tests/*.test.js`, Chromium installation and `npm run test:browser`. This does not sign off manual screen-reader review or production-like load/fault testing.
+
 - [ ] Full keyboard and screen-reader review is signed off.
 - [ ] Production-like write/load and fault-injection tests are complete.
 
