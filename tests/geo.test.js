@@ -83,7 +83,7 @@ test("nearby driver map returns the closest 15 first without exposing driver ide
   for (let i = 15; i >= 1; i--) {
     await registry.goOnline({ id: "MAP-RANK-" + i, name: "Driver " + i, lat: -22.5467 + i * 0.001, lng: 27.125 });
   }
-  const r = await request(be.app, { method: "GET", url: "/api/drivers/nearby?lat=-24.65&lng=25.91", headers: { authorization: "Bearer " + tok }, ip: "3.9.0.3" });
+  const r = await request(be.app, { method: "GET", url: "/api/drivers/nearby?lat=-22.5467&lng=27.125", headers: { authorization: "Bearer " + tok }, ip: "3.9.0.3" });
   assert.equal(r.status, 200);
   assert.equal(r.body.drivers.length, 15);
   assert.ok(Math.abs(r.body.drivers[0].lat - -22.5467) < 0.0011, "nearest driver appears first");
