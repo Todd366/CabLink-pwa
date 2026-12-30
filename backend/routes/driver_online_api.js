@@ -51,14 +51,22 @@ router.get("/drivers/online", sec.requireAdmin, async (req, res) => {
 
 router.post("/drivers/online", sec.requireRole("APPROVED_DRIVER"), async (req, res) => {
     try {
-        const driver = Object.assign({}, req.body || {}, { id: req.account.id, name: req.account.name });
-
-        if (!driver.id) {
-            return res.status(400).json({
-                success: false,
-                error: "driver.id is required"
-            });
+        const body = req.body || {};
+        const hasLat = body.lat !== undefined && body.lat !== null && body.lat !== "";
+        const hasLng = body.lng !== undefined && body.lng !== null && body.lng !== "";
+        if (hasLat !== hasLng) {
+            return res.status(400).json({ success: false, error: "Both latitude and longitude are required together" });
         }
+        const lat = hasLat ? Number(body.lat) : null;
+        const lng = hasLng ? Number(body.lng) : null;
+        if (hasLat && (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180)) {
+            return res.status(400).json({ success: false, error: "Location coordinates are invalid" });
+        }
+
+        // Accept only the driver's current location. Identity, role and registry
+        // fields always come from the authenticated account and server state.
+        const driver = { id: req.account.id, name: req.account.name };
+        if (hasLat) Object.assign(driver, { lat, lng });
 
         const approved = await applications.isApprovedDriver(driver.id);
 
