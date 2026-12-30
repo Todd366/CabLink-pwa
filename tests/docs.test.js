@@ -28,4 +28,6 @@ test("Help answers match how fares work now (negotiated for rides, fixed for par
   const help = read("app/js/screens/help.js");
   assert.ok(!/cannot be changed from the phone/i.test(help));
   assert.ok(/counter/i.test(help) && /offer/i.test(help) && /fixed price/i.test(help));
+  assert.ok(/does not process or verify cash or mobile-money payments yet/i.test(help));
+  assert.ok(/not proof that payment was received/i.test(help));
 });
