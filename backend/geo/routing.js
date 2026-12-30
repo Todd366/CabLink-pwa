@@ -31,7 +31,14 @@ async function routeBetween(a, b, { timeoutMs = 3000 } = {}) {
             const j = await r.json();
             const route = j && j.routes && j.routes[0];
             if (!route || !Number.isFinite(route.distance)) throw new Error("no route");
-            const pts = (route.geometry && route.geometry.coordinates || []).map(([lng, lat]) => [lat, lng]);
+            const raw = route.geometry && route.geometry.coordinates || [];
+            const pts = raw
+                .filter(p => Array.isArray(p) && p.length >= 2 && Number.isFinite(Number(p[0])) && Number.isFinite(Number(p[1])))
+                .map(([lng, lat]) => [Number(lat), Number(lng)])
+                .filter(([lat, lng]) => geo.PLACES.length && lat >= -26.95 && lat <= -17.78 && lng >= 19.9 && lng <= 29.4);
+            // A road route is only labelled OSRM-backed when its geometry is usable.
+            // Otherwise retain the clearly-labelled estimate rather than drawing a fake straight road.
+            if (pts.length < 2 || !Number.isFinite(route.duration) || route.duration <= 0) throw new Error("incomplete route geometry");
             out = { distanceKm: round1(Math.max(route.distance / 1000, straight)), durationMin: Math.max(1, Math.round(route.duration / 60)), geometry: thin(pts, 160), source: "osrm" };
             break;
         } catch (e) { down.set(host, Date.now()); } finally { clearTimeout(timer); }
