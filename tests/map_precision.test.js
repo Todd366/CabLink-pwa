@@ -109,8 +109,8 @@ test("map recenter control is absent when the rider disables maps", () => {
 
 test("map route rendering refuses estimated straight-line geometry and accepts OSRM road geometry only", () => {
   const m = read("app/js/map.js");
-  assert.match(m, /routeSource === "osrm"/);
-  assert.match(m, /const road = routeSource === "osrm"/);
+  assert.match(m, /currentRouteSource === "osrm"/);
+  assert.match(m, /const road = currentRouteSource === "osrm"/);
   assert.match(m, /L\.polyline\(road/);
   assert.doesNotMatch(m, /L\.polyline\(route,/);
   const rider = read("app/js/screens/rider.js");
