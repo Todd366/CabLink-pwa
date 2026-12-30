@@ -127,7 +127,7 @@ export async function liveMap(container) {
     const m = await base(container, { center: GABORONE, zoom: 13, zoomControl: false });
     if (!m) return { setUser() {}, setDrivers() {}, setLandmarks() {}, onView() {}, destroy() {} };
     const { L, map } = m;
-    let me = null, ring = null, hasCentered = false, destroyed = false;
+    let me = null, ring = null, hasCentered = false, destroyed = false, driverExpiry = null, driverUpdatedAt = 0;
     const cars = [], lms = [];
     const you = L.divIcon({ className: "mk mk-me", html: "<span></span>", iconSize: [22, 22], iconAnchor: [11, 11] });
     return {
@@ -156,6 +156,18 @@ export async function liveMap(container) {
             });
             cars.forEach((c, j) => { if (!taken.has(j)) c.remove(); });
             cars.splice(0, cars.length, ...next);
+
+            // If the network stops returning fresh driver positions, do not leave
+            // old cars looking live forever. Successful empty responses are fresh too.
+            driverUpdatedAt = Date.now();
+            if (driverExpiry) clearTimeout(driverExpiry);
+            driverExpiry = setTimeout(() => {
+                if (!destroyed && Date.now() - driverUpdatedAt >= 90000) {
+                    cars.forEach(c => { if (c._glide) cancelAnimationFrame(c._glide); c.remove(); });
+                    cars.length = 0;
+                    driverExpiry = null;
+                }
+            }, 90000);
         },
         // Real places from the server. Tapping one calls onPick(place). Labels show only when zoomed in.
         setLandmarks(list, onPick) {
@@ -169,6 +181,6 @@ export async function liveMap(container) {
         // Called when the map settles after being moved; gives the centre and zoom. The first call is the current view.
         onView(cb) { const fire = () => { if (destroyed) return; const c = map.getCenter(); container.classList.toggle("zoomed-in", map.getZoom() >= 16); cb({ lat: c.lat, lng: c.lng, zoom: map.getZoom() }); }; map.on("moveend", fire); fire(); return () => map.off("moveend", fire); },
         locate(lat, lng) { if (!destroyed && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) map.setView([lat, lng], 16, { animate: !calm() }); },
-        destroy() { if (destroyed) return; destroyed = true; cars.forEach(c => { if (c._glide) cancelAnimationFrame(c._glide); c.remove(); }); lms.forEach(m => m.remove()); if (ring) ring.remove(); if (me) me.remove(); map.remove(); }
+        destroy() { if (destroyed) return; destroyed = true; if (driverExpiry) clearTimeout(driverExpiry); driverExpiry = null; cars.forEach(c => { if (c._glide) cancelAnimationFrame(c._glide); c.remove(); }); lms.forEach(m => m.remove()); if (ring) ring.remove(); if (me) me.remove(); map.remove(); }
     };
 }
