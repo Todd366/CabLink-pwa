@@ -37,6 +37,8 @@ test("the page itself may load the map library, its stylesheet and the tiles", (
     assert.ok(allows(directive(policy, "style-src"), "cdnjs.cloudflare.com"));
     assert.ok(allows(directive(policy, "img-src"), "tile.openstreetmap.org"));
     assert.ok(allows(directive(policy, "img-src"), "a.tile.openstreetmap.org"));
+    assert.ok(allows(directive(policy, "img-src"), "api.maptiler.com"), "MapTiler tiles must be allowed by img-src");
+    assert.ok(allows(directive(policy, "connect-src"), "api.maptiler.com"), "MapTiler tile requests must be allowed by connect-src");
   }
 });
 
