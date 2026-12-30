@@ -114,7 +114,7 @@ router.post("/drivers/offline", sec.requireAuth, async (req, res) => {
 router.get("/drivers/nearby-count", sec.requireAuth, async (req, res) => {
     try {
         const geo = require("../geo/geo");
-        const all = (await registry.all()).filter(d => d.status === "ONLINE" && Date.now() - new Date(d.updatedAt || 0).getTime() < 10 * 60000);
+        const all = (await registry.all()).filter(d => d.status === "ONLINE" && Date.now() - new Date(d.updatedAt || 0).getTime() < 120 * 1000);
         const lat = Number(req.query.lat), lng = Number(req.query.lng);
         const point = Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
         const near = point ? all.filter(d => Number.isFinite(Number(d.lat)) && geo.haversineKm(point, { lat: Number(d.lat), lng: Number(d.lng) }) <= 25) : all;
@@ -131,7 +131,7 @@ router.get("/drivers/nearby", sec.requireAuth, async (req, res) => {
         const snap = n => Math.round(Number(n) / 0.002) * 0.002;
         const centre = { lat, lng };
         const drivers = (await registry.all())
-            .filter(d => d.status === "ONLINE" && Date.now() - new Date(d.updatedAt || 0).getTime() < 10 * 60000 && Number.isFinite(Number(d.lat)) && Number.isFinite(Number(d.lng)))
+            .filter(d => d.status === "ONLINE" && Date.now() - new Date(d.updatedAt || 0).getTime() < 120 * 1000 && Number.isFinite(Number(d.lat)) && Number.isFinite(Number(d.lng)))
             .map(d => ({ driver: d, distanceKm: geo.haversineKm(centre, { lat: Number(d.lat), lng: Number(d.lng) }) }))
             .filter(x => x.distanceKm <= 15)
             .sort((a, b) => a.distanceKm - b.distanceKm)
