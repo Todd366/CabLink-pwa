@@ -15,11 +15,14 @@ browser against it (rider, driver, admin). `tests/e2e.test.js` keeps these check
 | Unverified cars could take rides | Vehicle must be VERIFIED (REQUIRE_VERIFIED_VEHICLE=false to override) |
 | Empty number-plate chip | Plate captured separately and shown only if present |
 | "Today" and daily charts used the UTC day | Botswana local day (UTC+2) |
-| Phantom online drivers inflated counts | Presence freshness (10 min counts, 6 h alerts) |
+| Phantom online drivers inflated counts | Rider-facing driver markers and nearby counts now expire after two minutes without a heartbeat; admin alert freshness remains separately configured |
 | Drivers missed requests on phones without push | Screen stays awake + sound/vibration on new requests |
 | Signed-in users could read the full online-driver registry, including precise locations | Full registry is now admin-only; rider-facing nearby endpoints continue to expose only approximate positions or counts |
 | Driver online heartbeat accepted arbitrary body fields and unchecked coordinates | Heartbeat now stores only authenticated identity plus paired, range-checked coordinates |
 | Ride creation continued if the active-ride duplicate check failed | Booking now returns a retryable 503 instead of failing open when that check is unavailable |
+| Rider map could show an arbitrary first 15 drivers rather than the nearest 15 | Nearby drivers are distance-ranked before the 15-marker cap; identities remain hidden |
+| Estimated straight-line fallback geometry could be drawn like a real road | Map renders route lines only when OSRM road geometry is validated; incomplete/out-of-Botswana geometry falls back to an explicitly estimated route |
+| Route cache merged pickup pins rounded to roughly 10 m | Route cache coordinate precision increased to five decimal places (roughly 1 m latitude scale) |
 
 ## Open risks (ranked)
 1. **PIN-only accounts, no phone verification.** Anyone can register someone else's number. Admin must phone each
