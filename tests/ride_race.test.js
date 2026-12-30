@@ -80,3 +80,18 @@ test("ride creation fails closed when the active-ride check cannot read storage"
   assert.match(src, /active-ride check unavailable/);
   assert.match(src, /return res\.status\(503\)\.json\(\{ success: false, error: "Unable to check your current ride/);
 });
+
+
+test("only one concurrent rating can claim a completed ride", async () => {
+  const { repo, seed, file } = setup();
+  seed("R-RATING-RACE", "COMPLETED");
+  const results = await Promise.all([
+    repo.claimRating("R-RATING-RACE", { rating: 5, ratingComment: "great", ratedAt: "2026-12-30T00:00:00.000Z" }),
+    repo.claimRating("R-RATING-RACE", { rating: 1, ratingComment: "poor", ratedAt: "2026-12-30T00:00:01.000Z" })
+  ]);
+  assert.equal(results.filter(x => x.applied).length, 1);
+  assert.equal(results.filter(x => !x.applied && x.reason === "ALREADY_RATED").length, 1);
+  const stored = JSON.parse(fs.readFileSync(file, "utf8"))[0];
+  assert.ok([1, 5].includes(stored.rating));
+  assert.equal(stored.ratingComment, stored.rating === 5 ? "great" : "poor");
+});
