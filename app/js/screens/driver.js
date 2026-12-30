@@ -180,7 +180,7 @@ export function job({ id }) {
             if (gone || !el.isConnected || generation !== mapGeneration) { c.destroy(); return; }
             mapCtl = c;
             let line = null;
-            if (from && to) api("/geo/route?fromLat=" + from.lat + "&fromLng=" + from.lng + "&toLat=" + to.lat + "&toLng=" + to.lng).then(rt => { if (!gone && generation === mapGeneration && mapCtl === c) { line = rt.geometry; c.update({ from, to, route: line }); } }).catch(() => {});
+            if (from && to) api("/geo/route?fromLat=" + from.lat + "&fromLng=" + from.lng + "&toLat=" + to.lat + "&toLng=" + to.lng).then(rt => { if (!gone && generation === mapGeneration && mapCtl === c) { line = rt.geometry; c.update({ from, to, route: line, routeSource: rt.source }); } }).catch(() => {});
             const tick = async () => { const me = await here(); if (!gone && generation === mapGeneration && mapCtl === c && me) { c.update({ from, to, driver: me, route: line }); api("/drivers/online", { method: "POST", body: me }).catch(() => {}); } };
             tick(); beat = setInterval(tick, 15000);
         });
