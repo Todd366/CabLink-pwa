@@ -36,3 +36,12 @@ test("full online-driver registry is admin-only; rider-facing nearby endpoints r
         be.restore();
     }
 });
+
+test("driver online heartbeat accepts only valid paired coordinates and server-owned identity", () => {
+    const fs = require("node:fs");
+    const source = fs.readFileSync(path.join(__dirname, "..", "backend/routes/driver_online_api.js"), "utf8");
+    assert.match(source, /hasLat !== hasLng/);
+    assert.match(source, /lat < -90 \|\| lat > 90 \|\| lng < -180 \|\| lng > 180/);
+    assert.match(source, /const driver = \{ id: req\.account\.id, name: req\.account\.name \}/);
+    assert.doesNotMatch(source, /Object\.assign\(\{\}, req\.body/);
+});
