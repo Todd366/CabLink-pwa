@@ -139,7 +139,7 @@ test("route cache does not merge distinct pickup pins separated by several metre
   let calls = 0;
   globalThis.__cablinkFetch = async () => {
     calls++;
-    return json({ routes: [{ distance: 1000 + calls * 100, duration: 120, geometry: { coordinates: [[25.9, -24.65], [25.91, -24.64]] } }] });
+    return json({ routes: [{ distance: 5000 + calls * 100, duration: 120, geometry: { coordinates: [[25.9, -24.65], [25.91, -24.64]] } }] });
   };
   const to = { lat: -24.64, lng: 25.91 };
   const a = await routing.routeBetween({ lat: -24.65001, lng: 25.90001 }, to);
