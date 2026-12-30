@@ -81,7 +81,7 @@ test("booked fare uses the routed road distance, never the client's number", asy
   const { calcFare } = require("../backend/pricing/fare");
   await request(be.app, { method: "POST", url: "/api/auth/register", body: { name: "Rt", phone: "71300003", pin: "1234", consent: true }, ip: "3.5.0.1" });
   const tok = (await request(be.app, { method: "POST", url: "/api/auth/login", body: { phone: "71300003", pin: "1234" }, ip: "3.5.0.2" })).body.token;
-  globalThis.__cablinkFetch = (async () => json({ routes: [{ distance: 25000, duration: 1800, geometry: { coordinates: [[25.9, -24.65], [25.95, -24.4]] } }] }));
+  globalThis.__cablinkFetch = (async () => json({ routes: [{ distance: 25000, duration: 1800, geometry: { coordinates: [[25.9, -24.65], [25.93, -24.62]] } }] }));
   const book = body => request(be.app, { method: "POST", url: "/api/rides", body, headers: { authorization: "Bearer " + tok }, ip: "3.5.0.3" });
   const res = await book({ pickup: "Pin A", dropoff: "Pin B", vehicle: "standard", distanceKm: 1, paymentMethod: "cash",
     pickupPoint: { lat: -24.65, lng: 25.9 }, dropoffPoint: { lat: -24.62, lng: 25.93 } });
