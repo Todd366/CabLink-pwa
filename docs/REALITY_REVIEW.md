@@ -23,9 +23,7 @@ browser against it (rider, driver, admin). `tests/e2e.test.js` keeps these check
 ## Open risks (ranked)
 1. **PIN-only accounts, no phone verification.** Anyone can register someone else's number. Admin must phone each
    driver applicant before approving. SMS verification is the fix (needs an SMS provider account).
-2. **Read-modify-write updates.** Accepting a ride is atomic in production (database function with row lock), but other
-   transitions are not: a rider cancel and a driver "arrived" at the same instant can overwrite each other.
-   Fix: one more database function that updates only if the status is still what the caller saw.
+2. **Ride transition concurrency.** Status changes now compare the previously observed status atomically in Supabase and Firestore. The local JSON adapter has a race regression test, but it is not a multi-process production store. Verify the exact configured production adapter and run concurrent conflicting-write tests against it before treating this as fully proven.
 3. **Every poll loads the whole ride table.** Fine for hundreds of rides; slow and costly at thousands.
    Fix: query by status in the database, and rely on push instead of polling.
 4. **Web push depends on Google services.** Huawei phones without Google services may never receive pushes. The
