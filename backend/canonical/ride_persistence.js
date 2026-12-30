@@ -510,6 +510,35 @@ async function update(
 }
 
 
+// Atomically claim the one permitted passenger rating for a completed ride.
+async function claimRating(id, ratingData) {
+    if (MODE === "SUPABASE") return getSupabaseAdapter().writeIfUnrated(COLLECTION, String(id), ratingData);
+    if (MODE === "FIRESTORE") {
+        const db = getFirestoreAdapter();
+        return db.transaction(async transaction => {
+            const firestore = require("firebase-admin/firestore");
+            const ref = firestore.getFirestore().collection(COLLECTION).doc(String(id));
+            const snapshot = await transaction.get(ref);
+            if (!snapshot.exists) return { applied: false, reason: "NOT_FOUND" };
+            const current = snapshot.data();
+            if (current.status !== "COMPLETED") return { applied: false, reason: "NOT_COMPLETED" };
+            if (current.rating !== undefined && current.rating !== null) return { applied: false, reason: "ALREADY_RATED" };
+            const updated = { ...current, ...ratingData, updatedAt: new Date().toISOString() };
+            transaction.set(ref, updated, { merge: true });
+            return { applied: true, ride: updated };
+        });
+    }
+    const rides = loadLocal();
+    const index = rides.findIndex(ride => ride.id === String(id));
+    if (index < 0) return { applied: false, reason: "NOT_FOUND" };
+    if (rides[index].status !== "COMPLETED") return { applied: false, reason: "NOT_COMPLETED" };
+    if (rides[index].rating !== undefined && rides[index].rating !== null) return { applied: false, reason: "ALREADY_RATED" };
+    const updated = { ...rides[index], ...ratingData, updatedAt: new Date().toISOString() };
+    rides[index] = updated;
+    if (!saveLocal(rides)) throw new Error("Unable to persist ride rating");
+    return { applied: true, ride: updated };
+}
+
 // ============================================================
 // DELETE
 // ============================================================
@@ -1051,6 +1080,8 @@ module.exports = {
     all,
 
     update,
+
+    claimRating,
 
     delete:
         remove,
