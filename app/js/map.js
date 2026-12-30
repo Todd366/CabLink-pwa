@@ -55,7 +55,7 @@ async function base(container, { center = GABORONE, zoom = 12, zoomControl = tru
         container.replaceChildren();
         const map = L.map(container, { zoomControl, attributionControl: true }).setView(center, zoom);
         if (config && config.mapTileTemplate && config.mapProvider === "maptiler") {
-            L.tileLayer(config.mapTileTemplate, { maxZoom: 20, attribution: "© MapTiler © OpenStreetMap contributors" }).addTo(map);
+            L.tileLayer(config.mapTileTemplate, { maxZoom: 20, attribution: '© MapTiler · © OpenStreetMap contributors · <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Powered by Geoapify</a>' }).addTo(map);
         } else if (config && config.mapProvider === "osm-community") {
             L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap contributors" }).addTo(map);
         } else {
