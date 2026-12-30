@@ -74,3 +74,18 @@ test("booked fare uses the routed road distance, never the client's number", asy
   assert.equal(q.body.fares.standard, calcFare({ vehicle: "standard", distanceKm: 25 }).total);
   assert.ok(q.body.fares.premium > q.body.fares.standard && q.body.fares.xl >= q.body.fares.premium);
 });
+
+test("nearby driver map returns the closest 15 first without exposing driver identity", async () => {
+  const be = loadRealBackend(path.join(__dirname, ".."));
+  await request(be.app, { method: "POST", url: "/api/auth/register", body: { name: "Map Rank", phone: "71300991", pin: "1234", consent: true }, ip: "3.9.0.1" });
+  const tok = (await request(be.app, { method: "POST", url: "/api/auth/login", body: { phone: "71300991", pin: "1234" }, ip: "3.9.0.2" })).body.token;
+  const registry = require(path.join(be.dir, "backend/services/driver_registry_service.js"));
+  for (let i = 15; i >= 1; i--) {
+    await registry.goOnline({ id: "MAP-RANK-" + i, name: "Driver " + i, lat: -24.65 + i * 0.001, lng: 25.91 });
+  }
+  const r = await request(be.app, { method: "GET", url: "/api/drivers/nearby?lat=-24.65&lng=25.91", headers: { authorization: "Bearer " + tok }, ip: "3.9.0.3" });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.drivers.length, 15);
+  assert.ok(Math.abs(r.body.drivers[0].lat - -24.65) < 0.0011, "nearest driver appears first");
+  assert.ok(!("id" in r.body.drivers[0]) && !("name" in r.body.drivers[0]), "rider map receives no driver identity");
+});
