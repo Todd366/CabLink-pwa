@@ -30,4 +30,6 @@ test("Help answers match how fares work now (negotiated for rides, fixed for par
   assert.ok(/counter/i.test(help) && /offer/i.test(help) && /fixed price/i.test(help));
   assert.ok(/does not process or verify cash or mobile-money payments yet/i.test(help));
   assert.ok(/not proof that payment was received/i.test(help));
+  assert.ok(/CabLink does not collect or verify it/i.test(help));
+  assert.ok(!/Nobody is charged a price they did not agree to/i.test(help));
 });
