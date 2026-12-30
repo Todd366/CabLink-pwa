@@ -95,7 +95,8 @@ create or replace function cablink_rate_limit_consume(
   p_window_ms bigint
 ) returns jsonb
 language plpgsql
-as $$
+set search_path = public, pg_temp
+as $
 declare
   v_now_ms bigint := floor(extract(epoch from clock_timestamp()) * 1000);
   v_attempts bigint[] := array[]::bigint[];
@@ -153,7 +154,8 @@ create or replace function cablink_rate_limit_health()
 returns boolean
 language sql
 stable
-as $$
+set search_path = public, pg_temp
+as $
   select to_regclass('public.cablink_store') is not null
      and to_regprocedure('public.cablink_rate_limit_consume(text,integer,bigint)') is not null;
 $$;

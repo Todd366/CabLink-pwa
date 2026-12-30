@@ -24,7 +24,7 @@ test("the service worker file is covered by a security policy (so its own connec
 
 test("every host the service worker fetches for the map is allowed by connect-src, or the map silently never loads", () => {
   const hosts = [...sw.matchAll(/url\.hostname === "([^"]+)"/g)].map(m => m[1]);
-  assert.ok(hosts.includes("tile.openstreetmap.org") && hosts.includes("cdnjs.cloudflare.com"));
+  assert.ok(hosts.includes("tile.openstreetmap.org") && hosts.includes("api.maptiler.com") && hosts.includes("cdnjs.cloudflare.com"));
   for (const policy of policyFor("/sw.js")) {
     const connect = directive(policy, "connect-src");
     for (const host of hosts) assert.ok(allows(connect, host), host + " must be in connect-src, found: " + connect.join(" "));
@@ -37,6 +37,8 @@ test("the page itself may load the map library, its stylesheet and the tiles", (
     assert.ok(allows(directive(policy, "style-src"), "cdnjs.cloudflare.com"));
     assert.ok(allows(directive(policy, "img-src"), "tile.openstreetmap.org"));
     assert.ok(allows(directive(policy, "img-src"), "a.tile.openstreetmap.org"));
+    assert.ok(allows(directive(policy, "img-src"), "api.maptiler.com"), "MapTiler tiles must be allowed by img-src");
+    assert.ok(allows(directive(policy, "connect-src"), "api.maptiler.com"), "MapTiler tile requests must be allowed by connect-src");
   }
 });
 

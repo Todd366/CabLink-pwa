@@ -109,8 +109,8 @@ test("map recenter control is absent when the rider disables maps", () => {
 
 test("map route rendering refuses estimated straight-line geometry and accepts OSRM road geometry only", () => {
   const m = read("app/js/map.js");
-  assert.match(m, /routeSource === "osrm"/);
-  assert.match(m, /const road = routeSource === "osrm"/);
+  assert.match(m, /currentRouteSource === "osrm"/);
+  assert.match(m, /const road = currentRouteSource === "osrm"/);
   assert.match(m, /L\.polyline\(road/);
   assert.doesNotMatch(m, /L\.polyline\(route,/);
   const rider = read("app/js/screens/rider.js");
@@ -153,4 +153,19 @@ test("GPS uncertainty is never visually capped to imply a more accurate fix", ()
   assert.match(m, /r >= 10 && r <= 400/);
   assert.match(m, /Never draw a capped accuracy circle/);
   assert.doesNotMatch(m, /Math\.min\(Math\.max\(Number\(accuracy\)/);
+});
+
+test("rider map removes driver markers after live position updates go stale", () => {
+  const m = read("app/js/map.js");
+  assert.match(m, /driverExpiry = setTimeout/);
+  assert.match(m, /Date\.now\(\) - driverUpdatedAt >= 90000/);
+  assert.match(m, /if \(driverExpiry\) clearTimeout\(driverExpiry\)/);
+  assert.match(m, /if \(driverExpiry\) clearTimeout\(driverExpiry\); driverExpiry = null/);
+});
+
+test("live trip map accepts route provenance when its asynchronous route request completes", () => {
+  const m = read("app/js/map.js");
+  assert.match(m, /routeSource: nextRouteSource/);
+  assert.match(m, /if \(nextRouteSource !== undefined\) currentRouteSource = nextRouteSource/);
+  assert.match(m, /update\(\{ from, to, route, routeSource \}\)/);
 });

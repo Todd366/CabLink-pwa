@@ -469,7 +469,8 @@ export function ride({ id }) {
                 }).catch(() => put(payBox, h("p", { class: "muted" }, t("noPayoutNumber"))));
             }
             put(holder, h("h1", null, t("tripDone")), h("p", { class: "muted" }, t("payDriver")),
-                ticket(r.fare, [h("b", null, r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")), r.paymentMethod === "cash" ? "" : "via mobile money"]), payBox,
+                ticket(r.fare, [h("b", null, r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")), r.paymentMethod === "cash" ? "" : "via mobile money"]),
+                h("p", { class: "muted small", style: "margin-top:8px" }, t("paymentNotVerified")), payBox,
                 
                 r.rating ? h("p", { class: "muted", style: "margin-top:16px" }, t("thanks")) : [h("h3", null, t("rateDriver")), stars(n => { rating = n; }), note]);
             const claim = h("button", { class: "btn quiet" }, t("claimThb"));
@@ -480,7 +481,7 @@ export function ride({ id }) {
             put(actions, claim);
             const share = h("button", { class: "btn ghost" }, icon("share"), t("receipt"));
             share.onclick = () => {
-                const text = "CabLink receipt\n" + clean(r.pickup) + " → " + clean(r.dropoff) + "\nFare: " + money(r.fare) + " (" + (r.paymentMethod === "cash" ? "cash" : "mobile money") + ")" +
+                const text = "CabLink trip summary — payment not verified by CabLink\n" + clean(r.pickup) + " → " + clean(r.dropoff) + "\nFare: " + money(r.fare) + " (" + (r.paymentMethod === "cash" ? "cash" : "mobile money") + ")" +
                     (r.driverName ? "\nDriver: " + r.driverName : "") + (r.assignedVehicle ? " · " + r.assignedVehicle.makeModel + (r.assignedVehicle.plate ? " " + r.assignedVehicle.plate : "") : "") +
                     "\n" + new Date(r.completedAt || r.updatedAt || Date.now()).toLocaleString("en-GB") + "\nTrip ID: " + r.id;
                 window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");

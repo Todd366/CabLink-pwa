@@ -14,18 +14,12 @@
 // ride engine, persistence, and reward pipeline.
 //
 // IMPORTANT — persistence mode on Vercel:
-// Vercel's serverless filesystem is not reliably persistent
-// across invocations, so the default LOCAL (flat JSON file)
-// persistence mode will lose ride data between requests in
-// production. Before going live on Vercel, set:
-//
-//   CABLINK_RIDE_PERSISTENCE=FIRESTORE
-//
-// as an environment variable in the Vercel project settings,
-// and make sure the Firebase Admin credentials are also set
-// there. Without this, rides created in production may not
-// be found on a subsequent request that hits a different
-// serverless instance.
+// Vercel's serverless filesystem is not reliably persistent.
+// Production uses the Supabase adapter, with CABLINK_RIDE_PERSISTENCE
+// and the other CABLINK_*_PERSISTENCE settings set to SUPABASE.
+// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be present in
+// the server environment. Firebase remains a compatibility adapter,
+// not the production source of truth.
 // ============================================================
 
 module.exports = require("../backend/server/app");

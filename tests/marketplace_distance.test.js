@@ -16,7 +16,11 @@ test("Mall delivery is priced by road distance when both addresses can be placed
       const q = decodeURIComponent(u.split("q=")[1].split("&")[0]).toLowerCase();
       return json({ features: [{ properties: { name: q.includes("mmopane") ? "Mmopane" : "Kgale View", city: "Gaborone", countrycode: "BW" }, geometry: { coordinates: q.includes("mmopane") ? [25.98, -24.46] : [25.87, -24.69] } }] });
     }
-    if (u.includes("/route/v1/driving/")) return json({ routes: [{ distance: 18400, duration: 1500, geometry: { coordinates: [[25.87, -24.69], [25.98, -24.46]] } }] });
+    if (u.includes("/route/v1/driving/")) {
+      const pair = u.split("/route/v1/driving/")[1].split("?")[0].split(";");
+      const from = pair[0].split(",").map(Number), to = pair[1].split(",").map(Number);
+      return json({ routes: [{ distance: 18400, duration: 1500, geometry: { coordinates: [from, to] } }] });
+    }
     return json({}, false);
   };
   const r = await call(task("MALL-1"));

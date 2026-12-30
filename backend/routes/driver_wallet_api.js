@@ -5,11 +5,8 @@
 // LOCAL/FIRESTORE dual-mode) instead of writing directly to
 // backend/data/drivers.json. Same routes, same response shapes.
 //
-// See driver_wallet_service.js for an important known gap this
-// patch does NOT fix: canonical_wallet_resolver.js still reads
-// the old flat drivers.json directly when resolving where to
-// send a reward, so it won't see wallets linked here once this
-// runs in FIRESTORE mode. Needs its own follow-up fix.
+// The canonical reward resolver reads this same service first;
+// legacy flat-file wallets remain a read-only compatibility fallback.
 // ============================================================
 
 const router = require("express").Router();

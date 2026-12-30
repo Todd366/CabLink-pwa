@@ -43,12 +43,27 @@ function glide(marker, to, ms = 1800) {
     marker._glide = requestAnimationFrame(step);
 }
 
+let mapConfigPromise = null;
+async function getMapConfig() {
+    if (!mapConfigPromise) mapConfigPromise = fetch("/api/config", { headers: { Accept: "application/json" } })
+        .then(r => r.ok ? r.json() : null).catch(() => null);
+    return mapConfigPromise;
+}
 async function base(container, { center = GABORONE, zoom = 12, zoomControl = true } = {}) {
     try {
-        const L = await loadLeaflet();
+        const [L, config] = await Promise.all([loadLeaflet(), getMapConfig()]);
         container.replaceChildren();
         const map = L.map(container, { zoomControl, attributionControl: true }).setView(center, zoom);
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(map);
+        if (config && config.mapTileTemplate && config.mapProvider === "maptiler") {
+            L.tileLayer(config.mapTileTemplate, { maxZoom: 20, attribution: '© MapTiler · © OpenStreetMap contributors · <a href="https://www.geoapify.com/" target="_blank" rel="noopener">Powered by Geoapify</a>' }).addTo(map);
+        } else if (config && config.mapProvider === "osm-community") {
+            L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap contributors" }).addTo(map);
+        } else {
+            const notice = document.createElement("div");
+            notice.className = "map-service-notice";
+            notice.textContent = "Map service is not configured. You can still search for a place or enter a pickup.";
+            container.append(notice);
+        }
         // Phones lay the page out late: re-measure after layout settles and whenever the box changes size,
         // otherwise the map shows grey strips where tiles never loaded.
         [50, 300, 900].forEach(ms => setTimeout(() => { if (container.isConnected) map.invalidateSize(); }, ms));
@@ -88,11 +103,13 @@ export async function routeMap(container, { from, to, route, routeSource } = {})
         if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [48, 48], maxZoom: 16 });
         else if (pts.length === 1) map.setView(pts[0], 14);
     };
-    const update = ({ from, to, driver, route } = {}) => {
+    let currentRouteSource = routeSource;
+    const update = ({ from, to, driver, route, routeSource: nextRouteSource } = {}) => {
         place("from", from, dot(L, "mk-a", "A")); place("to", to, dot(L, "mk-b", "B")); place("car", driver, carIcon(L));
+        if (nextRouteSource !== undefined) currentRouteSource = nextRouteSource;
         // Only draw geometry returned by a real road router. Straight-line fallback
         // geometry is an estimate, not a road, and must never look like turn-by-turn data.
-        const road = routeSource === "osrm" && Array.isArray(route) && route.length >= 2 ? route : null;
+        const road = currentRouteSource === "osrm" && Array.isArray(route) && route.length >= 2 ? route : null;
         const k = road ? "road:" + road.length + ":" + road[0] + ":" + road[road.length - 1] : "";
         if (k !== lineKey) {
             lineKey = k;
@@ -102,7 +119,7 @@ export async function routeMap(container, { from, to, route, routeSource } = {})
         }
         if (!update.fitted) { fit(); update.fitted = Object.keys(marks).length > 1; }
     };
-    update({ from, to, route });
+    update({ from, to, route, routeSource });
     return { update, destroy: () => map.remove() };
 }
 
@@ -127,7 +144,7 @@ export async function liveMap(container) {
     const m = await base(container, { center: GABORONE, zoom: 13, zoomControl: false });
     if (!m) return { setUser() {}, setDrivers() {}, setLandmarks() {}, onView() {}, destroy() {} };
     const { L, map } = m;
-    let me = null, ring = null, hasCentered = false, destroyed = false;
+    let me = null, ring = null, hasCentered = false, destroyed = false, driverExpiry = null, driverUpdatedAt = 0;
     const cars = [], lms = [];
     const you = L.divIcon({ className: "mk mk-me", html: "<span></span>", iconSize: [22, 22], iconAnchor: [11, 11] });
     return {
@@ -156,6 +173,18 @@ export async function liveMap(container) {
             });
             cars.forEach((c, j) => { if (!taken.has(j)) c.remove(); });
             cars.splice(0, cars.length, ...next);
+
+            // If the network stops returning fresh driver positions, do not leave
+            // old cars looking live forever. Successful empty responses are fresh too.
+            driverUpdatedAt = Date.now();
+            if (driverExpiry) clearTimeout(driverExpiry);
+            driverExpiry = setTimeout(() => {
+                if (!destroyed && Date.now() - driverUpdatedAt >= 90000) {
+                    cars.forEach(c => { if (c._glide) cancelAnimationFrame(c._glide); c.remove(); });
+                    cars.length = 0;
+                    driverExpiry = null;
+                }
+            }, 90000);
         },
         // Real places from the server. Tapping one calls onPick(place). Labels show only when zoomed in.
         setLandmarks(list, onPick) {
@@ -169,6 +198,6 @@ export async function liveMap(container) {
         // Called when the map settles after being moved; gives the centre and zoom. The first call is the current view.
         onView(cb) { const fire = () => { if (destroyed) return; const c = map.getCenter(); container.classList.toggle("zoomed-in", map.getZoom() >= 16); cb({ lat: c.lat, lng: c.lng, zoom: map.getZoom() }); }; map.on("moveend", fire); fire(); return () => map.off("moveend", fire); },
         locate(lat, lng) { if (!destroyed && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) map.setView([lat, lng], 16, { animate: !calm() }); },
-        destroy() { if (destroyed) return; destroyed = true; cars.forEach(c => { if (c._glide) cancelAnimationFrame(c._glide); c.remove(); }); lms.forEach(m => m.remove()); if (ring) ring.remove(); if (me) me.remove(); map.remove(); }
+        destroy() { if (destroyed) return; destroyed = true; if (driverExpiry) clearTimeout(driverExpiry); driverExpiry = null; cars.forEach(c => { if (c._glide) cancelAnimationFrame(c._glide); c.remove(); }); lms.forEach(m => m.remove()); if (ring) ring.remove(); if (me) me.remove(); map.remove(); }
     };
 }

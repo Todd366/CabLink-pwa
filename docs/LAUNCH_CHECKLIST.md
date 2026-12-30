@@ -36,6 +36,13 @@ A checked item means evidence exists in source, tests or the named infrastructur
 
 ## 3. Live service and data controls
 
+- [ ] MapTiler Cloud account and commercial map plan are active; browser API key is restricted to CabLink's exact production origin.
+- [ ] Geoapify Routing and Geocoding APIs are configured; server-only API key is stored as GEOAPIFY_API_KEY and combined quota/rate limits are monitored.
+- [ ] Representative Botswana routes (urban, peri-urban, inter-town and rural) are compared with actual roads and driver feedback; route coverage and wrong-road cases are recorded.
+- [ ] Route fallback behaviour is tested with provider timeout, quota exhaustion and invalid geometry; estimates are never presented as verified road routes.
+- [ ] Pin snapping is tested separately; production snapping requires a privately operated OSRM-compatible endpoint configured as OSRM_URL.
+
+
 - [x] Supabase RLS and forced RLS were observed enabled for CabLink store and backup tables.
 - [x] Atomic rate-limit RPC passed a 12-concurrent-request test (4 allowed, 8 rejected).
 - [x] Daily backup schedule and latest snapshot were observed active/successful.
@@ -72,3 +79,11 @@ A source commit, green CI run, successful staging restore and production deploym
 The latest Vercel deployment is intentionally outside this engineering accumulation. Do not describe latest main source as production-live until the deployed commit SHA and live readiness/smoke checks are verified.
 
 **Release decision:** hold public launch until sections 2–5 have the required evidence and accountable sign-off.
+
+
+## 6. Passenger payment and receipt controls
+
+- [ ] Implement and test a payment-received acknowledgement for cash and mobile-money rides, with both parties' confirmation or an auditable dispute path.
+- [ ] Store payment method, amount, reference where applicable, confirmation timestamps and confirming account IDs against the canonical ride.
+- [ ] Issue a receipt only after payment is confirmed; keep unconfirmed trips clearly labelled as unpaid/unverified.
+- [ ] Reconcile completed rides, passenger payments and driver/platform balances without treating ride completion as proof of payment.

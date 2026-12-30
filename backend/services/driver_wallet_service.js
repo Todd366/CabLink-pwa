@@ -5,15 +5,9 @@
 // reads/writes to backend/data/drivers.json — same class of
 // bug already fixed for accounts and driver online status.
 //
-// IMPORTANT — known remaining gap, not fixed by this patch:
-// backend/rewards/canonical_wallet_resolver.js still reads
-// drivers.json (and users.json, drivers_live.json) directly
-// with synchronous fs calls, completely separate from this
-// service. That means even after this patch, a wallet linked
-// here in FIRESTORE mode will NOT be found by the reward
-// pipeline in production — canonical_wallet_resolver.js needs
-// its own dedicated fix to read from the same source. Flagging
-// this clearly rather than leaving it silently broken.
+// The canonical reward resolver now queries this service first.
+// Legacy JSON files remain a read-only fallback for wallets linked
+// before the persistence migration.
 //
 // Set CABLINK_WALLET_PERSISTENCE=FIRESTORE in Vercel's
 // environment variables (same Firebase Admin credentials

@@ -165,7 +165,7 @@ function publicRide(r) {
     return {
         id: r.id, pickup: r.pickup, dropoff: r.dropoff, fare: r.fare,
         distanceKm: r.distanceKm, vehicle: r.vehicle, notes: r.notes,
-        paymentMethod: r.paymentMethod, stops: r.stops || [],
+        paymentMethod: r.paymentMethod, paymentStatus: r.paymentStatus || "UNVERIFIED", stops: r.stops || [],
         taskType: r.taskType || null, source: r.source || "app", status: r.status, createdAt: r.createdAt,
         driverEarns: splitFare(r.fare, r.taskType).driverEarns,
         fairFare: r.fairFare || r.fare, band: r.taskType === "delivery" ? null : nego.band(r.fairFare || r.fare)
@@ -233,6 +233,14 @@ router.post("/", sec.requireAuth, sec.limit("ride-create", 6, 10 * 60 * 1000), o
             return res.status(400).json({
                 success: false,
                 error: "Drop-off location is too long"
+            });
+        }
+
+        if (paymentMethod !== undefined && paymentMethod !== null &&
+            !["cash", "mobile_money"].includes(paymentMethod)) {
+            return res.status(400).json({
+                success: false,
+                error: "Only cash and mobile money are currently supported"
             });
         }
 
