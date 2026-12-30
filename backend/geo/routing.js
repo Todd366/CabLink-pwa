@@ -14,7 +14,7 @@ const fetchImpl = (...a) => (globalThis.__cablinkFetch || fetch)(...a);
 const cache = new Map();       // key -> { t, v }
 const TTL_MS = 10 * 60 * 1000;
 
-function key(a, b) { return [a.lat, a.lng, b.lat, b.lng].map(n => Number(n).toFixed(4)).join(","); }
+function key(a, b) { return [a.lat, a.lng, b.lat, b.lng].map(n => Number(n).toFixed(5)).join(","); }
 
 async function routeBetween(a, b, { timeoutMs = 3000 } = {}) {
     const k = key(a, b), hit = cache.get(k);
