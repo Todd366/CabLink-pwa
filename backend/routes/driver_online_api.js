@@ -129,10 +129,14 @@ router.get("/drivers/nearby", sec.requireAuth, async (req, res) => {
         const lat = Number(req.query.lat), lng = Number(req.query.lng);
         if (!Number.isFinite(lat) || !Number.isFinite(lng)) return res.json({ success: true, drivers: [] });
         const snap = n => Math.round(Number(n) / 0.002) * 0.002;
+        const centre = { lat, lng };
         const drivers = (await registry.all())
             .filter(d => d.status === "ONLINE" && Date.now() - new Date(d.updatedAt || 0).getTime() < 10 * 60000 && Number.isFinite(Number(d.lat)) && Number.isFinite(Number(d.lng)))
-            .filter(d => geo.haversineKm({ lat, lng }, { lat: Number(d.lat), lng: Number(d.lng) }) <= 15)
-            .slice(0, 15).map(d => ({ lat: snap(d.lat), lng: snap(d.lng) }));
+            .map(d => ({ driver: d, distanceKm: geo.haversineKm(centre, { lat: Number(d.lat), lng: Number(d.lng) }) }))
+            .filter(x => x.distanceKm <= 15)
+            .sort((a, b) => a.distanceKm - b.distanceKm)
+            .slice(0, 15)
+            .map(x => ({ lat: snap(x.driver.lat), lng: snap(x.driver.lng) }));
         res.json({ success: true, drivers });
     } catch (e) { res.status(500).json({ success: false, error: "Failed to load drivers" }); }
 });
