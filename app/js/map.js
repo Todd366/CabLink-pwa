@@ -135,8 +135,10 @@ export async function liveMap(container) {
         setUser(lat, lng, accuracy, follow = false) {
             if (destroyed || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return;
             if (me) me.setLatLng([lat, lng]); else me = L.marker([lat, lng], { icon: you, interactive: false }).addTo(map);
-            const r = Math.min(Math.max(Number(accuracy) || 0, 0), 400);
-            if (r >= 10) {
+            const r = Number(accuracy);
+            // Never draw a capped accuracy circle: that would visually claim a better GPS fix
+            // than the device actually supplied. Hide the ring when uncertainty is excessive.
+            if (Number.isFinite(r) && r >= 10 && r <= 400) {
                 if (ring) ring.setLatLng([lat, lng]).setRadius(r); else ring = L.circle([lat, lng], { radius: r, color: "#05667f", weight: 1, opacity: .35, fillColor: "#05667f", fillOpacity: .08, interactive: false }).addTo(map);
             } else if (ring) { ring.remove(); ring = null; }
             if (follow || !hasCentered) { map.setView([lat, lng], r > 120 ? 15 : 16); hasCentered = true; }
