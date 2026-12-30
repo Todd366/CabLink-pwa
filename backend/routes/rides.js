@@ -182,7 +182,10 @@ async function oneRideAtATime(req, res, next) {
     try {
         const mine = (await rideEngine.getAllRides()).find(r => r.passengerAccountId === req.account.id && rules.isActiveForRider(r));
         if (mine) return res.status(409).json({ success: false, error: "You already have a ride in progress", rideId: mine.id });
-    } catch (e) { /* if the check fails, do not block booking */ }
+    } catch (e) {
+        console.error("[" + (req.id || "-") + "] active-ride check unavailable:", e);
+        return res.status(503).json({ success: false, error: "Unable to check your current ride. Please retry shortly." });
+    }
     next();
 }
 
