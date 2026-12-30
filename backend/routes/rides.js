@@ -960,7 +960,7 @@ router.patch("/:id/rate", sec.requireAuth, async (req, res, next) => {
             );
 
         if (!result.success) {
-            const status = result.code === "NOT_FOUND" ? 404 : 400;
+            const status = result.code === "NOT_FOUND" ? 404 : result.code === "ALREADY_RATED" ? 409 : 400;
             return res.status(status).json(result);
         }
 
