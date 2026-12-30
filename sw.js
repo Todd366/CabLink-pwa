@@ -3,7 +3,7 @@
 // - Static files: serve from cache, refresh in the background.
 // - API calls are never cached (ride data must be live).
 const VERSION = "cablink-v52";
-const MAP_CACHE = "cablink-maps-2";   // new name on purpose: the old cache could hold a failed map library that never expires
+const MAP_CACHE = "cablink-maps-3";   // new name on purpose: the old cache could hold a failed map library that never expires
 const SHELL = [
     "/", "/index.html", "/manifest.json", "/app/css/app.css",
     "/app/js/main.js", "/app/js/store.js", "/app/js/api.js", "/app/js/i18n.js", "/app/js/ui.js",
@@ -36,7 +36,7 @@ async function cacheFirst(req) {
 }
 self.addEventListener("fetch", e => {
     const url = new URL(e.request.url);
-    if (e.request.method === "GET" && (url.hostname === "tile.openstreetmap.org" || (url.hostname === "cdnjs.cloudflare.com" && url.pathname.includes("/leaflet/")))) {
+    if (e.request.method === "GET" && ((url.hostname === "tile.openstreetmap.org" || url.hostname === "api.maptiler.com") || (url.hostname === "cdnjs.cloudflare.com" && url.pathname.includes("/leaflet/")))) {
         e.respondWith(cacheFirst(e.request).catch(() => fetch(e.request)).catch(() => Response.error()));
         return;
     }
