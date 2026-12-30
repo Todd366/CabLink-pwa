@@ -53,7 +53,7 @@ test("nearby drivers: approximate positions only", async () => {
   const r = await request(be.app, { method: "GET", url: "/api/drivers/nearby?lat=-22.5467&lng=27.125", headers: { authorization: "Bearer " + tok }, ip: "3.4.0.3" });
   assert.equal(r.status, 200);
   assert.ok(Array.isArray(r.body.drivers));
-  assert.equal((await request(be.app, { method: "GET", url: "/api/drivers/nearby?lat=-24.65&lng=25.91", ip: "3.4.0.4" })).status, 401);
+  assert.equal((await request(be.app, { method: "GET", url: "/api/drivers/nearby?lat=-22.5467&lng=27.125", ip: "3.4.0.4" })).status, 401);
 });
 
 test("booked fare uses the routed road distance, never the client's number", async () => {
