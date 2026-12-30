@@ -469,7 +469,8 @@ export function ride({ id }) {
                 }).catch(() => put(payBox, h("p", { class: "muted" }, t("noPayoutNumber"))));
             }
             put(holder, h("h1", null, t("tripDone")), h("p", { class: "muted" }, t("payDriver")),
-                ticket(r.fare, [h("b", null, r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")), r.paymentMethod === "cash" ? "" : "via mobile money"]), payBox,
+                ticket(r.fare, [h("b", null, r.paymentMethod === "cash" ? t("cash") : t("mobileMoney")), r.paymentMethod === "cash" ? "" : "via mobile money"]),
+                h("p", { class: "muted small", style: "margin-top:8px" }, t("paymentNotVerified")), payBox,
                 
                 r.rating ? h("p", { class: "muted", style: "margin-top:16px" }, t("thanks")) : [h("h3", null, t("rateDriver")), stars(n => { rating = n; }), note]);
             const claim = h("button", { class: "btn quiet" }, t("claimThb"));

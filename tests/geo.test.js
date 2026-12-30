@@ -70,6 +70,8 @@ test("place search and route preview", async () => {
   assert.equal(commercial.body.source, "geoapify");
   assert.equal(commercial.body.distanceKm, 12.4);
   assert.equal(commercial.body.durationMin, 15);
+  const rideEngine = require("../backend/canonical/ride_engine");
+  await assert.rejects(() => rideEngine.createRide({ paymentMethod: "card" }), /Payment method is not enabled yet/);
   if (priorKey === undefined) delete process.env.GEOAPIFY_API_KEY; else process.env.GEOAPIFY_API_KEY = priorKey;
   globalThis.__cablinkFetch = (async () => { throw new Error("offline"); });
   const r2 = await call(tok, "/api/geo/route?fromLat=-24.65&fromLng=25.9&toLat=-24.55&toLng=25.99");
@@ -101,6 +103,7 @@ test("booked fare uses the routed road distance, never the client's number", asy
   assert.ok(res.status === 200 || res.status === 201, JSON.stringify(res.body));
   const ride = res.body.ride || res.body;
   assert.equal(ride.fare, calcFare({ vehicle: "standard", distanceKm: 25 }).total, "fare comes from the 25 km road, not the client's 1 km");
+  assert.equal(ride.paymentStatus, "UNVERIFIED", "ride completion must not imply payment received");
   assert.equal(ride.pickupPoint, undefined, "raw points are not stored on the ride");
   // route quote returns server fares for every vehicle
   const q = await request(be.app, { method: "GET", url: "/api/geo/route?fromLat=-24.65&fromLng=25.9&toLat=-24.62&toLng=25.93", headers: { authorization: "Bearer " + tok }, ip: "3.5.0.4" });

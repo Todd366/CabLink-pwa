@@ -79,3 +79,11 @@ A source commit, green CI run, successful staging restore and production deploym
 The latest Vercel deployment is intentionally outside this engineering accumulation. Do not describe latest main source as production-live until the deployed commit SHA and live readiness/smoke checks are verified.
 
 **Release decision:** hold public launch until sections 2–5 have the required evidence and accountable sign-off.
+
+
+## 6. Passenger payment and receipt controls
+
+- [ ] Implement and test a payment-received acknowledgement for cash and mobile-money rides, with both parties' confirmation or an auditable dispute path.
+- [ ] Store payment method, amount, reference where applicable, confirmation timestamps and confirming account IDs against the canonical ride.
+- [ ] Issue a receipt only after payment is confirmed; keep unconfirmed trips clearly labelled as unpaid/unverified.
+- [ ] Reconcile completed rides, passenger payments and driver/platform balances without treating ride completion as proof of payment.

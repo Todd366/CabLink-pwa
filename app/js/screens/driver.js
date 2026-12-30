@@ -216,7 +216,7 @@ export function job({ id }) {
     const draw = r => {
         stopMap(); if (beat) { clearInterval(beat); beat = null; } holder.replaceChildren(); actions.replaceChildren();
         if (r.status === "COMPLETED") {
-            put(holder, h("h1", null, t("tripDone")), ticket(r.fare, [h("b", null, r.paymentMethod === "cash" ? "Collect cash" : "Mobile money"), r.paymentMethod === "cash" ? (r.taskType === "delivery" ? "from the customer" : "from the passenger") : "ask the passenger to pay your number"]), r.reward && r.reward.amount ? h("p", { class: "muted", style: "margin-top:12px" }, "THB reward for this trip: " + r.reward.amount + " THB. See Rewards in Account.") : null);
+            put(holder, h("h1", null, t("tripDone")), ticket(r.fare, [h("b", null, r.paymentMethod === "cash" ? "Collect cash" : "Mobile money"), r.paymentMethod === "cash" ? (r.taskType === "delivery" ? "from the customer" : "from the passenger") : "ask the passenger to pay your number"]), h("p", { class: "muted small", style: "margin-top:8px" }, t("paymentNotVerified")), r.reward && r.reward.amount ? h("p", { class: "muted", style: "margin-top:12px" }, "THB reward for this trip: " + r.reward.amount + " THB. See Rewards in Account.") : null);
             put(actions, h("button", { class: "btn", onClick: () => go("/driver/home") }, t("done")));
             if (r.passengerAccountId) {
                 const nb = h("button", { class: "btn quiet" }, "Never match me with this passenger");

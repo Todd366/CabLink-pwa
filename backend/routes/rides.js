@@ -236,6 +236,14 @@ router.post("/", sec.requireAuth, sec.limit("ride-create", 6, 10 * 60 * 1000), o
             });
         }
 
+        if (paymentMethod !== undefined && paymentMethod !== null &&
+            !["cash", "mobile_money"].includes(paymentMethod)) {
+            return res.status(400).json({
+                success: false,
+                error: "Only cash and mobile money are currently supported"
+            });
+        }
+
         // fare arrives as a client-calculated estimate (see
         // updateFareBreakdown() on the frontend) — trusted for the
         // amount itself, since the real charge is cash/mobile-money
