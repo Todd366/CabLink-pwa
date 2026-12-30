@@ -278,9 +278,9 @@ export function trip() {
     const showMap = () => {
         if (!store.maps || !A() || !B()) { mapBox.hidden = true; return; }
         mapBox.hidden = false;
-        if (mapStarted) { if (mapCtl) mapCtl.update({ from: A(), to: B(), route: route && route.geometry }); return; }
+        if (mapStarted) { if (mapCtl) mapCtl.update({ from: A(), to: B(), route: route && route.geometry, routeSource: route && route.source }); return; }
         mapStarted = true;
-        routeMap(mapBox, { from: A(), to: B(), route: route && route.geometry }).then(c => { if (gone) { c.destroy(); return; } mapCtl = c; });
+        routeMap(mapBox, { from: A(), to: B(), route: route && route.geometry, routeSource: route && route.source }).then(c => { if (gone) { c.destroy(); return; } mapCtl = c; });
     };
     const loadRoute = async () => {
         if (route || routing || draft.km != null || !A() || !B()) return;
