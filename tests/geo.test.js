@@ -15,6 +15,19 @@ test("place search and route preview", async () => {
 
   assert.equal((await call(null, "/api/geo/search?q=game")).status, 401, "search needs a login");
 
+  // Only the explicitly public MapTiler key may appear in public configuration.
+  const priorMapPublic = process.env.MAPTILER_PUBLIC_KEY, priorMapSecret = process.env.MAPTILER_API_KEY;
+  delete process.env.MAPTILER_PUBLIC_KEY;
+  process.env.MAPTILER_API_KEY = "server-only-map-key";
+  const secretConfig = await call(null, "/api/config");
+  assert.equal(secretConfig.body.mapTileTemplate, null);
+  process.env.MAPTILER_PUBLIC_KEY = "browser-restricted-map-key";
+  const publicConfig = await call(null, "/api/config");
+  assert.equal(publicConfig.body.mapProvider, "maptiler");
+  assert.match(publicConfig.body.mapTileTemplate, /browser-restricted-map-key/);
+  if (priorMapPublic === undefined) delete process.env.MAPTILER_PUBLIC_KEY; else process.env.MAPTILER_PUBLIC_KEY = priorMapPublic;
+  if (priorMapSecret === undefined) delete process.env.MAPTILER_API_KEY; else process.env.MAPTILER_API_KEY = priorMapSecret;
+
   // map service answers: results are Botswana only, cleaned, and merged after our own known places
   globalThis.__cablinkFetch = (async () => json({ features: [
     { properties: { name: "Game City Mall", city: "Gaborone", countrycode: "BW" }, geometry: { coordinates: [25.9, -24.65] } },
