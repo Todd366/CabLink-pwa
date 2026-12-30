@@ -131,3 +131,19 @@ test("routing rejects incomplete or out-of-Botswana road geometry and returns an
   assert.equal(result.source, "estimate");
   assert.deepEqual(result.geometry, [[-24.65, 25.9], [-24.6, 25.95]]);
 });
+
+test("route cache does not merge distinct pickup pins separated by several metres", async () => {
+  const be = loadRealBackend(path.join(__dirname, ".."));
+  const routing = require(path.join(be.dir, "backend/geo/routing.js"));
+  routing._clear();
+  let calls = 0;
+  globalThis.__cablinkFetch = async () => {
+    calls++;
+    return json({ routes: [{ distance: 1000 + calls * 100, duration: 120, geometry: { coordinates: [[25.9, -24.65], [25.91, -24.64]] } }] });
+  };
+  const to = { lat: -24.64, lng: 25.91 };
+  const a = await routing.routeBetween({ lat: -24.65001, lng: 25.90001 }, to);
+  const b = await routing.routeBetween({ lat: -24.65008, lng: 25.90008 }, to);
+  assert.equal(calls, 2, "different high-precision pins get independent route results");
+  assert.notEqual(a.distanceKm, b.distanceKm);
+});
