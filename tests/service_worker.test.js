@@ -27,5 +27,5 @@ test("driver screens hide an unknown distance and word delivery payment for a cu
 
 
 test("application shell cache version advances when accumulated app files change", () => {
-  assert.match(sw, /const VERSION = "cablink-v52"/);
+  assert.match(sw, /const VERSION = "cablink-v53"/);
 });
