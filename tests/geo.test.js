@@ -49,9 +49,9 @@ test("place search and route preview", async () => {
     assert.equal(requestBody.profile, "car");
     assert.equal(requestBody.response.encodePoints, false);
     return json({ route: { summary: { totalLength: 12.4, totalTime: 900 },
-      legs: [{ geometry: [[25.9, -24.65], [25.92, -24.63], [25.95, -24.6]] }] }});
+      legs: [{ geometry: [[25.91, -24.64], [25.93, -24.62], [25.96, -24.59]] }] }});
   };
-  const commercial = await call(tok, "/api/geo/route?fromLat=-24.65&fromLng=25.9&toLat=-24.6&toLng=25.95");
+  const commercial = await call(tok, "/api/geo/route?fromLat=-24.64&fromLng=25.91&toLat=-24.59&toLng=25.96");
   assert.equal(commercial.body.source, "maptiler");
   assert.equal(commercial.body.distanceKm, 12.4);
   assert.equal(commercial.body.durationMin, 15);
