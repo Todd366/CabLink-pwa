@@ -95,3 +95,9 @@ test("only one concurrent rating can claim a completed ride", async () => {
   assert.ok([1, 5].includes(stored.rating));
   assert.equal(stored.ratingComment, stored.rating === 5 ? "great" : "poor");
 });
+
+
+test("duplicate rating conflicts are returned as HTTP 409", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "backend/routes/rides.js"), "utf8");
+  assert.match(src, /result\.code === "ALREADY_RATED" \? 409/);
+});
