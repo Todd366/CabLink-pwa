@@ -39,12 +39,12 @@ test("place search and route preview", async () => {
   assert.equal(r1.body.distanceKm, 12.3);
   assert.equal(r1.body.durationMin, 18);
 
-  // MapTiler commercial routing adapter: km and seconds are normalized to CabLink's response.
+  // Geoapify commercial routing adapter: metres and seconds are normalized to CabLink's response.
   const priorKey = process.env.GEOAPIFY_API_KEY;
   process.env.GEOAPIFY_API_KEY = "server-side-test-key";
   globalThis.__cablinkFetch = async (url, options) => {
     assert.match(String(url), /api\.geoapify\.com\/v1\/routing/);
-    assert.equal(options, undefined);
+    assert.equal(options.headers.Accept, "application/geo+json, application/json");
     assert.match(String(url), /mode=drive/);
     assert.match(String(url), /traffic=approximated/);
     assert.match(String(url), /server-side-test-key/);
