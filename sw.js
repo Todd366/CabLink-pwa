@@ -2,7 +2,7 @@
 // - App shell is cached on install so the app opens with no signal.
 // - Static files: serve from cache, refresh in the background.
 // - API calls are never cached (ride data must be live).
-const VERSION = "cablink-v52";
+const VERSION = "cablink-v53";
 const MAP_CACHE = "cablink-maps-3";   // new name on purpose: the old cache could hold a failed map library that never expires
 const SHELL = [
     "/", "/index.html", "/manifest.json", "/app/css/app.css",

@@ -9,7 +9,7 @@ test("service worker never keeps an answer it cannot read (a cached failure woul
   assert.ok(/mode: "cors"/.test(sw) && /if \(res\.ok\)/.test(sw));
 });
 test("old map cache is purged by renaming it", () => {
-  assert.ok(/MAP_CACHE = "cablink-maps-2"/.test(sw));
+  assert.ok(/MAP_CACHE = "cablink-maps-3"/.test(sw));
   assert.ok(/k !== MAP_CACHE/.test(sw));
   assert.ok(!/"cablink-maps"/.test(sw), "the old cache name is gone");
 });
