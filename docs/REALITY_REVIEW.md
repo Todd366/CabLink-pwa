@@ -21,6 +21,7 @@ browser against it (rider, driver, admin). `tests/e2e.test.js` keeps these check
 | Driver online heartbeat accepted arbitrary body fields and unchecked coordinates | Heartbeat now stores only authenticated identity plus paired, range-checked coordinates |
 | Ride creation continued if the active-ride duplicate check failed | Booking now returns a retryable 503 instead of failing open when that check is unavailable |
 | Rider map could show an arbitrary first 15 drivers rather than the nearest 15 | Nearby drivers are distance-ranked before the 15-marker cap; identities remain hidden |
+| Rider map could leave old car markers visible after repeated network failures | Driver markers now expire after 90 seconds without a successful fresh response; a successful empty response also clears the live set |
 | Estimated straight-line fallback geometry could be drawn like a real road | Map renders route lines only when OSRM road geometry is validated; incomplete/out-of-Botswana geometry falls back to an explicitly estimated route |
 | Route cache merged pickup pins rounded to roughly 10 m | Route cache coordinate precision increased to five decimal places (roughly 1 m latitude scale) |
 
