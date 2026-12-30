@@ -10,7 +10,7 @@ import { put, supportButtons, openSheet } from "./common.js";
 const FAQ = [
     ["How is my fare worked out?", "CabLink works out a fair price from the road distance, fuel and running costs, plus a small platform fee, and shows it before you request. For rides you can offer a different price inside the range shown on screen. The server checks the range, so an offer outside it is refused. Extra stops add P5 each. Parcel deliveries have one fixed price."],
     ["Can I choose my price?", "For rides, yes. Set your offer on the trip screen. A driver can accept it, or counter with their own price inside the same range, and you choose whether to accept. Nobody is charged a price they did not agree to."],
-    ["How do I pay?", "Pay your driver directly, in cash or by mobile money to the number shown at the end of the trip. There is no card to link."],
+    ["How do I pay?", "Agree the amount and payment method directly with your driver. CabLink does not process or verify cash or mobile-money payments yet. A completed trip is not proof that payment was received. Keep your payment proof and contact CabLink through Help if there is a payment dispute. There is no card payment."],
     ["Can I cancel a ride?", "Yes, any time before your driver picks you up. Once you are in the car only CabLink can close the trip, so contact us from Help if there is a problem."],
     ["My driver has not arrived", "Check the live map and the ETA on your ride screen, and call your driver from there. If you still cannot reach them, cancel and request again."],
     ["How do I stay safe?", "Share your trip so family can follow it live, check the plate number before you get in, and use the Safety button to alert us. Report anything that felt wrong afterwards."],
