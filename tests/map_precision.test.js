@@ -106,3 +106,28 @@ test("map recenter control is absent when the rider disables maps", () => {
   const r = read("app/js/screens/rider.js");
   assert.ok(/if \(store\.maps\) \{\s*body\.append\(locateButton\)/.test(r));
 });
+
+test("map route rendering refuses estimated straight-line geometry and accepts OSRM road geometry only", () => {
+  const m = read("app/js/map.js");
+  assert.match(m, /routeSource === "osrm"/);
+  assert.match(m, /const road = routeSource === "osrm"/);
+  assert.match(m, /L\.polyline\(road/);
+  assert.doesNotMatch(m, /L\.polyline\(route,/);
+  const rider = read("app/js/screens/rider.js");
+  const driver = read("app/js/screens/driver.js");
+  assert.match(rider, /routeSource: route && route\.source/);
+  assert.match(driver, /routeSource: rt\.source/);
+});
+
+test("routing rejects incomplete or out-of-Botswana road geometry and returns an estimate", async () => {
+  const be = loadRealBackend(path.join(__dirname, ".."));
+  const routing = require(path.join(be.dir, "backend/geo/routing.js"));
+  routing._clear();
+  globalThis.__cablinkFetch = async () => json({ routes: [{
+    distance: 12000, duration: 600,
+    geometry: { coordinates: [[25.9, -24.65], [0, 51.5]] }
+  }] });
+  const result = await routing.routeBetween({ lat: -24.65, lng: 25.9 }, { lat: -24.6, lng: 25.95 });
+  assert.equal(result.source, "estimate");
+  assert.deepEqual(result.geometry, [[-24.65, 25.9], [-24.6, 25.95]]);
+});
